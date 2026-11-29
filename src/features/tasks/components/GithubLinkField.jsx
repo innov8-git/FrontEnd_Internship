@@ -8,11 +8,20 @@ import { GithubIcon } from '@/shared/icons';
  * Works with `{...register('githubUrl')}`.
  */
 export const GithubLinkField = forwardRef(function GithubLinkField(
-  { error, prefillSource = null, ...rest },
+  {
+    error,
+    prefillSource = null,
+    label = 'GitHub link',
+    placeholder = 'https://github.com/your-name/your-repo',
+    required = false,
+    ...rest
+  },
   ref,
 ) {
   let hint = 'Link your repository, a commit or a pull request. It must start with https://github.com/';
-  if (prefillSource === 'team') {
+  if (prefillSource === 'profile') {
+    hint = 'Auto-filled from your saved project repository. You can update it if needed.';
+  } else if (prefillSource === 'team') {
     hint = 'Prefilled with your team repository. You can link a specific commit or pull request instead.';
   } else if (prefillSource === 'previous') {
     hint = 'Prefilled with the link from your previous attempt. Update it if your changes are elsewhere.';
@@ -26,10 +35,10 @@ export const GithubLinkField = forwardRef(function GithubLinkField(
       autoComplete="url"
       autoCapitalize="none"
       spellCheck={false}
-      label="GitHub link"
-      required
+      label={label}
+      required={required}
       leftIcon={GithubIcon}
-      placeholder="https://github.com/your-name/your-repo"
+      placeholder={placeholder}
       error={error}
       hint={hint}
       {...rest}

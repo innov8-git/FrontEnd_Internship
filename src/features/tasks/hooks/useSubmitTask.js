@@ -21,10 +21,10 @@ export function useSubmitTask(progressId) {
   }, []);
 
   const mutation = useMutation({
-    mutationFn: ({ screenshots, description, githubUrl }) =>
+    mutationFn: ({ screenshots, description, githubUrl, frontendGithubUrl, backendGithubUrl }) =>
       submitTask(
         progressId,
-        { screenshots, description, githubUrl },
+        { screenshots, description, githubUrl, frontendGithubUrl, backendGithubUrl },
         { onUploadProgress: handleUploadProgress },
       ),
     onMutate: () => setUploadProgress(null),

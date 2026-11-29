@@ -61,36 +61,54 @@ export function isValidGithubLink(value) {
   return url.startsWith(githubUrlPrefix) && isGithubUrl(url);
 }
 
-export const submissionSchema = z.object({
-  screenshots: z
-    .array(z.any())
-    .min(minScreenshots, 'Add at least one screenshot of your work.')
-    .max(maxScreenshots, `You can attach up to ${maxScreenshots} screenshots.`)
-    .superRefine((files, ctx) => {
-      const problem = files.map(validateScreenshotFile).find(Boolean);
-      if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
-    }),
-  description: z
-    .string()
-    .trim()
-    .min(minDescriptionLength, `Describe your work in at least ${minDescriptionLength} characters.`)
-    .max(maxDescriptionLength, `Keep the description under ${maxDescriptionLength} characters.`),
-  githubUrl: z
-    .string()
-    .trim()
-    .min(1, 'Add the link to your GitHub repository, commit or pull request.')
-    .refine((value) => value.startsWith(githubUrlPrefix), `The link must start with ${githubUrlPrefix}`)
-    .refine(
-      (value) => !value.startsWith(githubUrlPrefix) || isGithubUrl(value),
-      'Enter a full GitHub repository, commit or pull request URL.',
-    ),
-});
+const optionalGithubUrl = z
+  .string()
+  .trim()
+  .refine((value) => !value || value.startsWith(githubUrlPrefix), `The link must start with ${githubUrlPrefix}`)
+  .refine(
+    (value) => !value || !value.startsWith(githubUrlPrefix) || isGithubUrl(value),
+    'Enter a full GitHub repository, commit or pull request URL.',
+  );
+
+export const submissionSchema = z
+  .object({
+    screenshots: z
+      .array(z.any())
+      .min(minScreenshots, 'Add at least one screenshot of your work.')
+      .max(maxScreenshots, `You can attach up to ${maxScreenshots} screenshots.`)
+      .superRefine((files, ctx) => {
+        const problem = files.map(validateScreenshotFile).find(Boolean);
+        if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
+      }),
+    description: z
+      .string()
+      .trim()
+      .min(minDescriptionLength, `Describe your work in at least ${minDescriptionLength} characters.`)
+      .max(maxDescriptionLength, `Keep the description under ${maxDescriptionLength} characters.`),
+    frontendGithubUrl: optionalGithubUrl.default(''),
+    backendGithubUrl: optionalGithubUrl.default(''),
+  })
+  .superRefine(({ frontendGithubUrl, backendGithubUrl }, ctx) => {
+    if (!frontendGithubUrl && !backendGithubUrl) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['frontendGithubUrl'],
+        message: 'Add at least your Frontend or Backend GitHub repository link.',
+      });
+    }
+  });
 
 /**
  * What still blocks "Submit for review" — drives the checklist next to the button, which stays
  * disabled until every item is done.
  */
-export function getSubmissionChecklist({ screenshots = [], description = '', githubUrl = '' } = {}) {
+export function getSubmissionChecklist({
+  screenshots = [],
+  description = '',
+  frontendGithubUrl = '',
+  backendGithubUrl = '',
+  githubUrl = '',
+} = {}) {
   const files = Array.isArray(screenshots) ? screenshots : [];
   const filesOk =
     files.length >= minScreenshots &&
@@ -99,7 +117,10 @@ export function getSubmissionChecklist({ screenshots = [], description = '', git
   const length = descriptionLength(description);
   const remaining = Math.max(0, minDescriptionLength - length);
   const descriptionOk = length >= minDescriptionLength && length <= maxDescriptionLength;
-  const githubOk = isValidGithubLink(githubUrl);
+  const githubOk =
+    isValidGithubLink(frontendGithubUrl) ||
+    isValidGithubLink(backendGithubUrl) ||
+    isValidGithubLink(githubUrl);
 
   return [
     {

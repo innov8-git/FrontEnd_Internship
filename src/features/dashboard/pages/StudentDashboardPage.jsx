@@ -79,6 +79,7 @@ function ActiveDashboard({ dashboard }) {
             isTeam={isTeam}
             team={team}
             teamId={teamId}
+            enrollment={enrollment}
             connection={githubQuery.data}
             isLoading={githubQuery.isLoading}
             isError={githubQuery.isError}
