@@ -41,9 +41,16 @@ export function GithubLink({ url, className }) {
   );
 }
 
-/** KD10: the student's description (line breaks kept) and their GitHub link. */
-export function SubmissionNotes({ description, githubUrl }) {
+/** KD10: the student's description (line breaks kept) and their GitHub links. */
+export function SubmissionNotes({
+  description,
+  githubUrl,
+  frontendGithubUrl,
+  backendGithubUrl,
+}) {
   const text = String(description ?? '').trim();
+  const hasSplitRepos = Boolean(frontendGithubUrl || backendGithubUrl);
+
   return (
     <Card as="section" padding="none" aria-label="Description and code">
       <CardHeader title="What the student did" description="Their description and the code to review." />
@@ -53,9 +60,26 @@ export function SubmissionNotes({ description, githubUrl }) {
         ) : (
           <p className="text-sm text-slate-500">No description was provided.</p>
         )}
-        <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">GitHub</h3>
-          <GithubLink url={githubUrl} />
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">GitHub</h3>
+          {hasSplitRepos ? (
+            <div className="space-y-2.5">
+              {frontendGithubUrl ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium text-slate-500">Frontend Repo</p>
+                  <GithubLink url={frontendGithubUrl} />
+                </div>
+              ) : null}
+              {backendGithubUrl ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium text-slate-500">Backend Repo</p>
+                  <GithubLink url={backendGithubUrl} />
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <GithubLink url={githubUrl} />
+          )}
         </div>
       </CardBody>
     </Card>

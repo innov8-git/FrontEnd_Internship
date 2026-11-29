@@ -186,13 +186,6 @@ function TaskDetailView({ progressId }) {
         </Button>
       );
       break;
-    case TASK_STATUS.IN_PROGRESS:
-      primaryAction = (
-        <Button leftIcon={Upload} onClick={() => setTab(TASK_TABS.SUBMIT, { scroll: true })}>
-          Submit work
-        </Button>
-      );
-      break;
     case TASK_STATUS.CHANGES_REQUESTED:
       primaryAction = (
         <Button leftIcon={RotateCcw} onClick={() => setTab(TASK_TABS.SUBMIT, { scroll: true })}>

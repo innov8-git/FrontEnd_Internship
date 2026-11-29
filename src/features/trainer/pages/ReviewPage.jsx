@@ -182,7 +182,12 @@ export function ReviewPage() {
         <div className="min-w-0 space-y-6">
           <SubmissionHeader submission={submission} />
           <ScreenshotGallery screenshots={submission.screenshots} />
-          <SubmissionNotes description={submission.description} githubUrl={submission.githubUrl} />
+          <SubmissionNotes
+            description={submission.description}
+            githubUrl={submission.githubUrl}
+            frontendGithubUrl={submission.frontendGithubUrl}
+            backendGithubUrl={submission.backendGithubUrl}
+          />
           <CriteriaChecklist key={submission._id} criteria={submission.task?.acceptanceCriteria} />
           <AutomatedChecks checks={submission.automatedChecks} />
           <AttemptHistory attempts={submission.previousAttempts} />
