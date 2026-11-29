@@ -12,6 +12,7 @@ import { PartnerLogo } from './PartnerLogo';
 import {
   calculateInternshipPrice,
   formatInr,
+  getStoredPartnerCompanies,
   parseDurationMonths,
 } from '../data/companyInternshipsStore';
 import { queryClient } from '@/services/queryClient';
@@ -196,18 +197,54 @@ function ThemedSelect({
  * Supports switching between Web and App development tracks.
  */
 export function InternshipDetailsModal({
-  partner,
+  partner: propPartner,
   initialRole,
   open,
   onClose,
   initialTab = 'details',
+  initialStep = 1,
+  enrollment = null,
 }) {
   const auth = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const [applyStep, setApplyStep] = useState(1);
+  const partner = useMemo(() => {
+    if (propPartner) return propPartner;
+    if (!enrollment) return null;
+    const companies = getStoredPartnerCompanies() || [];
+    const desigName = enrollment.plan?.designation?.name || '';
+    const domainName = enrollment.plan?.domain?.name || '';
+    const found = companies.find(
+      (c) =>
+        c.roles?.some(
+          (r) =>
+            r.designation?.toLowerCase() === desigName.toLowerCase() ||
+            r.role?.toLowerCase() === desigName.toLowerCase()
+        ) ||
+        c.domain?.toLowerCase() === domainName.toLowerCase() ||
+        c.assignedDomains?.some((d) => d.toLowerCase() === domainName.toLowerCase())
+    );
+    return (
+      found ||
+      companies[0] || {
+        name: 'Alfre Partner Network',
+        verified: true,
+        domain: domainName || 'Technology',
+        roles: [
+          {
+            id: 'role-1',
+            role: desigName || 'Intern',
+            designation: desigName || 'Intern',
+            track: enrollment.track || 'web',
+          },
+        ],
+      }
+    );
+  }, [propPartner, enrollment]);
+
+  const [activeTab, setActiveTab] = useState(enrollment ? 'apply' : initialTab);
+  const [applyStep, setApplyStep] = useState(initialStep || (enrollment ? 3 : 1));
   const [domainProjects, setDomainProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -257,7 +294,7 @@ export function InternshipDetailsModal({
     }
   }, [auth]);
 
-  // Sync state when modal opens or partner/initialRole changes
+  // Sync state when modal opens or partner/initialRole/enrollment changes
   useEffect(() => {
     if (partner) {
       const defaultRole =
@@ -266,31 +303,39 @@ export function InternshipDetailsModal({
         partner.internship;
       setSelectedRole(defaultRole);
       const defaultDomain =
-        partner.assignedDomains?.[0] || partner.domain || '';
+        enrollment?.plan?.domain?.name ||
+        partner.assignedDomains?.[0] ||
+        partner.domain ||
+        '';
+      const durMonths = enrollment?.plan?.durationMonths;
+      const defaultDur = durMonths ? `${durMonths} Month${durMonths > 1 ? 's' : ''}` : '3 Months';
+
       setFormData((prev) => ({
         ...prev,
-        preferredTrack: defaultRole?.track || 'web',
-        selectedDomain:
-          partner.assignedDomains?.includes(prev.selectedDomain)
-            ? prev.selectedDomain
-            : defaultDomain,
-        duration: prev.duration || '3 Months',
+        fullName: prev.fullName || auth?.user?.name || '',
+        email: prev.email || auth?.user?.email || '',
+        college: prev.college || auth?.user?.college || '',
+        phone: prev.phone || auth?.user?.phone || '',
+        preferredTrack: enrollment?.track || defaultRole?.track || 'web',
+        selectedDomain: defaultDomain,
+        duration: defaultDur,
       }));
-      setActiveTab(initialTab);
-      setApplyStep(1);
-      setSelectedProject(null);
-      setDomainProjects([]);
+      setActiveTab(enrollment ? 'apply' : initialTab);
+      setApplyStep(initialStep || (enrollment ? 3 : 1));
+      setSelectedProject(enrollment?.project || null);
+      setDomainProjects(enrollment?.project ? [enrollment.project] : []);
       setIsPaying(false);
       setPaymentSuccess(false);
       setErrors({});
+      const existingRef = enrollment?.priceSnapshot?.referralCode || '';
       const params = new URLSearchParams(location.search || '');
-      const urlRef = (params.get('ref') || params.get('code') || '').trim().toUpperCase();
+      const urlRef = (params.get('ref') || params.get('code') || existingRef).trim().toUpperCase();
       setReferralCode(urlRef);
       setReferralError(null);
       setVerifiedTpo(null);
       setIsCheckingReferral(false);
     }
-  }, [partner, initialRole, initialTab, open, location.search]);
+  }, [partner, initialRole, initialTab, initialStep, enrollment, open, location.search]);
 
   // Live validate optional TPO reference code when student enters it on Step 3
   useEffect(() => {
@@ -448,8 +493,27 @@ export function InternshipDetailsModal({
     formData.duration,
   ]);
 
-  const activePrice =
-    currentRole?.pricing || !serverQuote ? localPriceBreakdown : serverQuote;
+  const activePrice = useMemo(() => {
+    if (enrollment?.priceSnapshot?.payableAmount) {
+      const snap = enrollment.priceSnapshot;
+      const payableAmountRaw = Number(snap.payableAmount);
+      const inRupees = payableAmountRaw > 5000 ? Math.round(payableAmountRaw / 100) : payableAmountRaw;
+      const inPaise = inRupees * 100;
+      const baseRaw = Number(snap.basePrice) || Math.round(inRupees / 0.9);
+      const baseInRupees = baseRaw > 5000 ? Math.round(baseRaw / 100) : Math.round(baseRaw);
+      const discount = Number(snap.discountPercent) || 10;
+      const discountAmount = Math.max(0, baseInRupees - inRupees);
+
+      return {
+        basePrice: baseInRupees,
+        concessionPercent: discount,
+        discountAmount,
+        payableAmount: inRupees,
+        payablePaise: inPaise,
+      };
+    }
+    return currentRole?.pricing || !serverQuote ? localPriceBreakdown : serverQuote;
+  }, [enrollment, currentRole, serverQuote, localPriceBreakdown]);
 
   if (!partner) return null;
 
@@ -596,14 +660,15 @@ export function InternshipDetailsModal({
         domainName: formData.selectedDomain,
         duration: formData.duration,
         durationMonths,
-        designationName: currentRole?.designation || currentRole?.role || null,
+        designationName: currentRole?.designation || currentRole?.role || enrollment?.plan?.designation?.name || null,
         internshipId: currentRole?.id,
         companyName: partner?.name,
-        projectId: selectedProject?.id || selectedProject?._id || selectedProject?.slug,
+        projectId: selectedProject?.id || selectedProject?._id || selectedProject?.slug || enrollment?.projectId,
         projectTitle: selectedProject?.title || selectedProject?.name,
         amount: activePrice.payablePaise,
-        track: formData.preferredTrack || currentRole?.track || 'web',
+        track: formData.preferredTrack || currentRole?.track || enrollment?.track || 'web',
         ...(normalizedRef ? { referralCode: normalizedRef } : {}),
+        ...(enrollment?._id || enrollment?.id ? { enrollmentId: enrollment._id || enrollment.id } : {}),
       };
 
       const res = await initiateHdfcCheckout(payload);

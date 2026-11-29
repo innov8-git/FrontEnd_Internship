@@ -61,10 +61,11 @@ function getBannerConfig({ enrollment, emailVerified, email }) {
   };
 }
 
-export function PaymentPendingBanner({ enrollment, emailVerified = true, email, className }) {
+export function PaymentPendingBanner({ enrollment, emailVerified = true, email, className, onPay }) {
   if (!enrollment) return null;
   const config = getBannerConfig({ enrollment, emailVerified, email });
   const { action } = config;
+  const isPayAction = action.label === 'Complete payment' || action.label === 'Retry payment';
 
   return (
     <StatusBanner
@@ -72,17 +73,31 @@ export function PaymentPendingBanner({ enrollment, emailVerified = true, email, 
       title={config.title}
       className={className}
       action={
-        <Button
-          as={Link}
-          to={action.to}
-          size="sm"
-          variant={action.variant ?? 'primary'}
-          leftIcon={action.icon}
-          rightIcon={action.rightIcon}
-          className="h-10 sm:h-8"
-        >
-          {action.label}
-        </Button>
+        onPay && isPayAction ? (
+          <Button
+            type="button"
+            onClick={onPay}
+            size="sm"
+            variant={action.variant ?? 'primary'}
+            leftIcon={action.icon}
+            rightIcon={action.rightIcon}
+            className="h-10 sm:h-8"
+          >
+            {action.label}
+          </Button>
+        ) : (
+          <Button
+            as={Link}
+            to={action.to}
+            size="sm"
+            variant={action.variant ?? 'primary'}
+            leftIcon={action.icon}
+            rightIcon={action.rightIcon}
+            className="h-10 sm:h-8"
+          >
+            {action.label}
+          </Button>
+        )
       }
     >
       {config.body}
