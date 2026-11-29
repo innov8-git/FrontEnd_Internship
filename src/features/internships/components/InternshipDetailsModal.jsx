@@ -233,7 +233,8 @@ export function InternshipDetailsModal({
     selectedDomain: '',
     duration: '3 Months',
     graduationYear: '2026',
-    githubUrl: '',
+    frontendGithubUrl: '',
+    backendGithubUrl: '',
     preferredTrack: 'web',
   });
 
@@ -461,7 +462,8 @@ export function InternshipDetailsModal({
     const college = String(formData.college ?? '').trim();
     const selectedDomain = String(formData.selectedDomain ?? '').trim();
     const duration = String(formData.duration ?? '').trim();
-    const githubUrl = String(formData.githubUrl ?? '').trim();
+    const frontendGithubUrl = String(formData.frontendGithubUrl ?? '').trim();
+    const backendGithubUrl = String(formData.backendGithubUrl ?? '').trim();
 
     if (!fullName) {
       errs.fullName = 'Please enter your full name.';
@@ -501,8 +503,11 @@ export function InternshipDetailsModal({
       errs.duration = 'Please select an internship duration.';
     }
 
-    if (githubUrl && !/^(https?:\/\/)?([\w.-]+)+([/\w\-._~:?#[\]@!$&'()*+,;=.]*)*$/i.test(githubUrl)) {
-      errs.githubUrl = 'Please enter a valid URL (e.g. https://github.com/username).';
+    if (frontendGithubUrl && !frontendGithubUrl.startsWith('https://github.com/')) {
+      errs.frontendGithubUrl = 'Please enter a valid GitHub repo URL (https://github.com/...).';
+    }
+    if (backendGithubUrl && !backendGithubUrl.startsWith('https://github.com/')) {
+      errs.backendGithubUrl = 'Please enter a valid GitHub repo URL (https://github.com/...).';
     }
 
     setErrors(errs);
@@ -603,6 +608,8 @@ export function InternshipDetailsModal({
         projectTitle: selectedProject?.title || selectedProject?.name,
         amount: activePrice.payablePaise,
         track: formData.preferredTrack || currentRole?.track || 'web',
+        frontendGithubUrl: String(formData.frontendGithubUrl ?? '').trim(),
+        backendGithubUrl: String(formData.backendGithubUrl ?? '').trim(),
         ...(normalizedRef ? { referralCode: normalizedRef } : {}),
       };
 
@@ -1067,14 +1074,35 @@ export function InternshipDetailsModal({
                         { value: 'Other', label: 'Already Graduated' },
                       ]}
                     />
-                    <Input
-                      label="GitHub Profile URL"
-                      type="url"
-                      placeholder="https://github.com/username"
-                      value={formData.githubUrl}
-                      error={errors.githubUrl}
-                      onChange={(e) => handleInputChange('githubUrl', e.target.value)}
-                    />
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/40 space-y-3">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Project GitHub Repositories (Optional)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Create your project repositories on GitHub and paste the links here — they will be saved to your profile and auto-filled on every task submission.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Input
+                        label="Frontend GitHub Repo URL"
+                        type="url"
+                        placeholder="https://github.com/username/project-frontend"
+                        value={formData.frontendGithubUrl}
+                        error={errors.frontendGithubUrl}
+                        onChange={(e) => handleInputChange('frontendGithubUrl', e.target.value)}
+                      />
+                      <Input
+                        label="Backend GitHub Repo URL"
+                        type="url"
+                        placeholder="https://github.com/username/project-backend"
+                        value={formData.backendGithubUrl}
+                        error={errors.backendGithubUrl}
+                        onChange={(e) => handleInputChange('backendGithubUrl', e.target.value)}
+                      />
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-end gap-3 pt-3">

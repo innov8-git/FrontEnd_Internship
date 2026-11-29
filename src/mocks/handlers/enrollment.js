@@ -98,6 +98,31 @@ export const enrollmentHandlers = [
     return json(enrollmentDto(enrollment));
   }),
 
+  mock.patch('/enrollments/:id/repositories', async ({ request, params }) => {
+    const auth = requireAuth(request, STUDENT_ONLY);
+    if (auth.error) return auth.error;
+
+    const enrollment = findEnrollment(params.id);
+    if (!enrollment) return notFound('Enrollment');
+    if (enrollment.userId !== auth.user._id) {
+      return forbidden('You can only update repositories on your own enrollment.');
+    }
+
+    const body = await readJson(request);
+    const frontendGithubUrl = String(body.frontendGithubUrl || '').trim() || null;
+    const backendGithubUrl = String(body.backendGithubUrl || '').trim() || null;
+    enrollment.priceSnapshot = {
+      ...(enrollment.priceSnapshot || {}),
+      frontendGithubUrl,
+      backendGithubUrl,
+    };
+    return json({
+      enrollmentId: enrollment._id,
+      frontendGithubUrl,
+      backendGithubUrl,
+    });
+  }),
+
   // Public: the terms page and the enrollment flow both read the latest version.
   mock.get('/terms/latest', () => {
     const terms = getLatestTerms();

@@ -32,3 +32,9 @@ export const getLatestTerms = () => api.get('/terms/latest');
 
 export const acceptTerms = ({ enrollmentId, termsVersion }) =>
   api.post('/terms/accept', { enrollmentId, termsVersion });
+
+export const updateEnrollmentRepositories = (id, { frontendGithubUrl, backendGithubUrl }) =>
+  api.patch(`/enrollments/${encodeURIComponent(id)}/repositories`, {
+    frontendGithubUrl: frontendGithubUrl || '',
+    backendGithubUrl: backendGithubUrl || '',
+  });
