@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Badge, Button, Input, Modal } from '@/shared/components/ui';
 import { AuthContext } from '@/shared/context/AuthContext';
-import { ROUTES, paths } from '@/shared/constants';
+import { ROUTES, STORAGE_KEYS, paths } from '@/shared/constants';
 import { getDomainProjects } from '@/services/projectService';
 import { initiateHdfcCheckout } from '@/services/paymentService';
 import { HdfcCheckout } from '@/features/enrollment/components/gateways/HdfcCheckout';
@@ -479,8 +479,8 @@ export function InternshipDetailsModal({
 
     if (!phone) {
       errs.phone = 'Please enter your contact phone number.';
-    } else if (!/^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]{6,15}$/.test(phone)) {
-      errs.phone = 'Please enter a valid phone number (e.g. +91 98765 43210).';
+    } else if (!/^\d{10}$/.test(phone)) {
+      errs.phone = 'Please enter a valid 10-digit phone number.';
     }
 
     if (!college) {
@@ -546,8 +546,8 @@ export function InternshipDetailsModal({
         setErrors((prev) => ({ ...prev, email: 'Please enter a valid email address.' }));
       }
     } else if (field === 'phone') {
-      if (!/^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]{6,15}$/.test(val)) {
-        setErrors((prev) => ({ ...prev, phone: 'Please enter a valid phone number (e.g. +91 98765 43210).' }));
+      if (!/^\d{10}$/.test(val)) {
+        setErrors((prev) => ({ ...prev, phone: 'Please enter a valid 10-digit phone number.' }));
       }
     }
   };
@@ -596,6 +596,7 @@ export function InternshipDetailsModal({
         domainName: formData.selectedDomain,
         duration: formData.duration,
         durationMonths,
+        designationName: currentRole?.designation || currentRole?.role || null,
         internshipId: currentRole?.id,
         companyName: partner?.name,
         projectId: selectedProject?.id || selectedProject?._id || selectedProject?.slug,
@@ -612,7 +613,29 @@ export function InternshipDetailsModal({
         resultData?.paymentUrl ||
         resultData?.checkoutData?.paymentUrl;
 
+      if (resultData?.enrollmentId) {
+        try {
+          window.sessionStorage.setItem(STORAGE_KEYS.activeEnrollmentId, resultData.enrollmentId);
+        } catch {
+          // sessionStorage unavailable
+        }
+      }
+
+      // Invalidate student queries so the dashboard, switcher, and tasks update immediately with the new enrollment
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+
+      // Invalidate admin queries so that revenue, payments, enrollments, and TPO referrals update live
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.revenue });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.payments });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.enrollments });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.submissions });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.tpos });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.users });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trainer.all });
 
       if (paymentUrl) {
         setHdfcOrder(resultData);
@@ -985,11 +1008,15 @@ export function InternshipDetailsModal({
                     <Input
                       label="Phone Number"
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       required
-                      placeholder="+91 98765 43210"
+                      placeholder="e.g. 9876543210"
                       value={formData.phone}
                       error={errors.phone}
-                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                      onChange={(e) =>
+                        handleInputChange('phone', e.target.value.replace(/\D/g, '').slice(0, 10))
+                      }
                       onBlur={() => handleBlur('phone')}
                     />
                     <Input
@@ -1256,6 +1283,16 @@ export function InternshipDetailsModal({
                         variant="primary"
                         rightIcon={ArrowRight}
                         onClick={() => {
+                          if (demoResult?.enrollmentId) {
+                            try {
+                              window.sessionStorage.setItem(
+                                STORAGE_KEYS.activeEnrollmentId,
+                                demoResult.enrollmentId,
+                              );
+                            } catch {
+                              // ignore
+                            }
+                          }
                           handleResetAndClose();
                           navigate(ROUTES.DASHBOARD || '/dashboard');
                         }}
