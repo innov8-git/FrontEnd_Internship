@@ -19,6 +19,7 @@ export const USER_STATUS_OPTIONS = Object.values(USER_STATUS).map(toStatusOption
 export const ENROLLMENT_STATUS_OPTIONS = Object.values(ENROLLMENT_STATUS).map(toStatusOption);
 export const PAYMENT_STATUS_OPTIONS = [
   { value: PAYMENT_STATUS.SUCCESS, label: 'Success' },
+  { value: PAYMENT_STATUS.PENDING, label: 'Pending' },
   { value: PAYMENT_STATUS.FAILED, label: 'Failed' },
   { value: PAYMENT_STATUS.REFUNDED, label: 'Refund' },
 ];
