@@ -50,10 +50,22 @@ describe('app shell and auth (SN1, SN3, KD1)', () => {
     const user = userEvent.setup();
     const router = renderAt('/login?redirect=%2Fadmin%2Fusers');
     await logIn(user, 'student@demo.dev');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/users'), {
+    // Stale cross-role ?redirect= is ignored on login; student lands on their own dashboard.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'), {
       timeout: 5000,
     });
+    // Opening an admin URL directly while signed in as a student still renders 403.
+    await router.navigate('/admin/users');
     expect(await screen.findByText(/don.t have access/i, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('ignores stale student ?redirect=/dashboard when logging in as admin', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/login?redirect=%2Fdashboard');
+    await logIn(user, 'admin@demo.dev');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'), {
+      timeout: 5000,
+    });
   });
 
   it('rejects a wrong password with one generic message', async () => {
@@ -65,5 +77,18 @@ describe('app shell and auth (SN1, SN3, KD1)', () => {
     expect(
       await screen.findByText(/email or password is incorrect/i, {}, { timeout: 5000 }),
     ).toBeInTheDocument();
+  });
+
+  it('redirects an already logged-in user visiting / to their dashboard', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/login');
+    await logIn(user, 'student@demo.dev');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'), {
+      timeout: 5000,
+    });
+    await router.navigate('/');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'), {
+      timeout: 5000,
+    });
   });
 });

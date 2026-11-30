@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, ErrorState, Spinner, toast } from '@/shared/components/ui';
 import { GoogleIcon } from '@/shared/icons';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
-import { ROUTES, getHomeRoute, getSafeRedirect } from '@/shared/constants';
+import { ROUTES, getSafeRedirect, resolvePostAuthRedirect } from '@/shared/constants';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { describeAuthError } from '../utils/authErrors';
 
@@ -62,7 +62,7 @@ export default function GoogleCallbackPage() {
         .then((user) => {
           toast.success('Welcome back! Signed in with Google.');
           if (mountedRef.current) {
-            navigate(redirectTo ?? getHomeRoute(user), { replace: true });
+            navigate(resolvePostAuthRedirect(redirectTo, user), { replace: true });
           }
         })
         .catch((err) => {

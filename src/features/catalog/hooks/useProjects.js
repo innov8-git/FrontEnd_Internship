@@ -56,10 +56,11 @@ export function useAdminProjects(params = {}) {
   return useQuery({
     queryKey: [...baseKey, params],
     queryFn: () => getAdminProjects(params),
+    staleTime: 60_000,
   });
 }
 
-export function useProject(id) {
+export function useProject(id, options = {}) {
   const projectKey = queryKeys.admin?.project
     ? queryKeys.admin.project(id)
     : ['admin', 'projects', id];
@@ -67,6 +68,8 @@ export function useProject(id) {
     queryKey: projectKey,
     queryFn: () => getAdminProject(id),
     enabled: Boolean(id),
+    staleTime: 60_000,
+    ...options,
   });
 }
 

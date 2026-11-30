@@ -25,10 +25,10 @@ export const createProject = (data) =>
   api.post('/admin/projects', data);
 
 /**
- * PUT /admin/projects/:id
+ * PUT /admin/projects/:id (extended timeout for large 60-120 task template sets)
  */
 export const updateProject = (id, data) =>
-  api.put(`/admin/projects/${encodeURIComponent(id)}`, data);
+  api.put(`/admin/projects/${encodeURIComponent(id)}`, data, { timeout: 60000 });
 
 /**
  * PATCH /admin/projects/:id/status

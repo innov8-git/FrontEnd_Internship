@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, toast } from '@/shared/components/ui';
 import { useAuth, useDocumentTitle } from '@/shared/hooks';
-import { getHomeRoute, getSafeRedirect, paths, ROUTES } from '@/shared/constants';
+import { getSafeRedirect, paths, resolvePostAuthRedirect } from '@/shared/constants';
 import { ArrowLeft, ArrowRight, KeyRound, MailCheck } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -43,14 +43,7 @@ export function CheckEmailPage() {
     try {
       const verifiedUser = await loginWithOtp({ email, otp: otp.trim() });
       toast.success('Email verified successfully!');
-      const target =
-        redirectTo &&
-        redirectTo !== ROUTES.LOGIN &&
-        !redirectTo.startsWith('/register') &&
-        !redirectTo.startsWith('/check-email')
-          ? redirectTo
-          : getHomeRoute(verifiedUser);
-      navigate(target, { replace: true });
+      navigate(resolvePostAuthRedirect(redirectTo, verifiedUser), { replace: true });
     } catch (err) {
       setVerifyError(err);
     } finally {

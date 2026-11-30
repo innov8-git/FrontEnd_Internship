@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { PageLoader } from '@/shared/components/ui';
-import { getHomeRoute, getSafeRedirect } from '@/shared/constants';
+import { resolvePostAuthRedirect } from '@/shared/constants';
 
 /** Login/register are for signed-out visitors; signed-in users go to their dashboard. */
 export default function GuestRoute({ children }) {
@@ -13,8 +13,7 @@ export default function GuestRoute({ children }) {
   }
 
   if (status === 'authenticated') {
-    const redirect = getSafeRedirect(searchParams.get('redirect'));
-    return <Navigate to={redirect ?? getHomeRoute(user)} replace />;
+    return <Navigate to={resolvePostAuthRedirect(searchParams.get('redirect'), user)} replace />;
   }
 
   return children ?? <Outlet />;
