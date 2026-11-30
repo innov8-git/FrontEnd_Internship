@@ -4,6 +4,7 @@ import { ROLES } from '@/shared/constants';
 import ProtectedRoute from './ProtectedRoute';
 import {
   AdminCertificatesPage,
+  AdminOfferLettersPage,
   AdminDashboardPage,
   AdminPaymentsPage,
   AdminRevenuePage,
@@ -52,6 +53,7 @@ export const adminRoutes = {
         { path: 'trainers/:trainerId/reports', element: <AdminTrainerReportsPage /> },
         { path: 'tpos', element: <TposPage /> },
         { path: 'certificates', element: <AdminCertificatesPage /> },
+        { path: 'offer-letters', element: <AdminOfferLettersPage /> },
         { path: 'audit', element: <AuditLogPage /> },
       ],
     },

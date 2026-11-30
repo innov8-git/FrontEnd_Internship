@@ -80,6 +80,7 @@ export const AdminSubmissionsPage = lazy(
 );
 export const AdminPaymentsPage = lazy(() => import('@/features/admin/pages/PaymentsPage'));
 export const AdminCertificatesPage = lazy(() => import('@/features/admin/pages/CertificatesPage'));
+export const AdminOfferLettersPage = lazy(() => import('@/features/admin/pages/OfferLettersPage'));
 export const AuditLogPage = lazy(() => import('@/features/admin/pages/AuditLogPage'));
 export const DesignationsPage = lazy(() => import('@/features/catalog/pages/DesignationsPage'));
 export const DomainsPage = lazy(() => import('@/features/catalog/pages/DomainsPage'));

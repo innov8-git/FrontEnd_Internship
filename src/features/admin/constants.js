@@ -115,6 +115,18 @@ export const ATTENTION_REASONS = Object.freeze({
 /** Stats refresh while the dashboard is open (React Query pauses it in background tabs). */
 export const DASHBOARD_REFRESH_MS = 60 * 1000;
 
+/** Offer letter status filter options. */
+export const OFFER_LETTER_STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SENT', label: 'Sent' },
+];
+
+export const OFFER_LETTER_STATUS_TABS = [
+  { value: '', label: 'All' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SENT', label: 'Sent' },
+];
+
 /** Long lookup lists (designations, admins) fetched once for filter selects. */
 export const OPTIONS_PAGE_LIMIT = 100;
 export const OPTIONS_STALE_MS = 5 * 60 * 1000;

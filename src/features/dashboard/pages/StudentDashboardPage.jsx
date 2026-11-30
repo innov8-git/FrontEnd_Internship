@@ -7,6 +7,7 @@ import { useAuth, useDocumentTitle } from '@/shared/hooks';
 import { InternshipDetailsModal } from '@/features/internships/components/InternshipDetailsModal';
 import { ApplicationsSection } from '../components/ApplicationsSection';
 import { CertificateStatusCard } from '../components/CertificateStatusCard';
+import { OfferLetterStatusCard } from '../components/OfferLetterStatusCard';
 import { DashboardSkeleton } from '../components/DashboardSkeleton';
 import { EnrollmentSwitcher } from '../components/EnrollmentSwitcher';
 import { GithubStatusChip } from '../components/GithubStatusChip';
@@ -99,6 +100,9 @@ function ActiveDashboard({ dashboard }) {
 
       {/* Dedicated Assigned Mentor Profile */}
       <MentorProfileCard mentor={enrollment?.mentor} enrollment={enrollment} />
+
+      {/* Offer Letter Status */}
+      <OfferLetterStatusCard offerLetter={enrollment?.offerLetter} />
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <UpcomingDaysCard

@@ -90,6 +90,7 @@ export const queryKeys = {
     tpoReferrals: (id, params = {}) => ['admin', 'tpos', id, 'referrals', params],
     tpoEarnings: (id, params = {}) => ['admin', 'tpos', id, 'earnings', params],
     certificates: ['admin', 'certificates'],
+    offerLetters: ['admin', 'offer-letters'],
     audit: ['admin', 'audit'],
     trainerChangeRequests: ['admin', 'trainer-change-requests'],
   },
