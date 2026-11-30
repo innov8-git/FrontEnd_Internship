@@ -3,7 +3,6 @@ import {
   BarChart3,
   Briefcase,
   Building2,
-  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
@@ -57,7 +56,6 @@ export function getStudentNavigation({ teamId } = {}) {
       title: 'Learning',
       items: [
         { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard, end: true },
-        { label: 'Schedule', to: ROUTES.SCHEDULE, icon: CalendarDays },
         { label: 'Tasks', to: ROUTES.TASKS, icon: ClipboardList },
         {
           label: 'Team',

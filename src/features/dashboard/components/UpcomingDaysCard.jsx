@@ -132,13 +132,13 @@ export function UpcomingDaysCard({
       <CardFooter>
         <Button
           as={Link}
-          to={ROUTES.SCHEDULE}
+          to={ROUTES.TASKS}
           variant="ghost"
           size="sm"
           rightIcon={ArrowRight}
           className="h-10 sm:h-8"
         >
-          Full schedule
+          All tasks
         </Button>
       </CardFooter>
     </Card>

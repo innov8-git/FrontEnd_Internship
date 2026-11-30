@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { toast } from '@/shared/components/ui';
-import { USE_MOCKS, getHomeRoute, getSafeRedirect } from '@/shared/constants';
+import { USE_MOCKS, getSafeRedirect, resolvePostAuthRedirect } from '@/shared/constants';
 import { describeAuthError } from '../utils/authErrors';
 
 const GIS_SCRIPT_ID = 'google-identity-services-script';
@@ -104,7 +104,7 @@ export function useGoogleAuth(options = {}) {
         }
 
         if (mountedRef.current) {
-          navigate(redirectTo ?? getHomeRoute(user), { replace: true });
+          navigate(resolvePostAuthRedirect(redirectTo, user), { replace: true });
         }
         return user;
       } catch (err) {
