@@ -74,6 +74,7 @@ export const ROUTES = Object.freeze({
   ADMIN_TRAINER_REPORTS: '/admin/trainers/:trainerId/reports',
   ADMIN_TPOS: '/admin/tpos',
   ADMIN_CERTIFICATES: '/admin/certificates',
+  ADMIN_OFFER_LETTERS: '/admin/offer-letters',
   ADMIN_AUDIT: '/admin/audit',
   ADMIN_PROFILE: '/admin/profile',
 });

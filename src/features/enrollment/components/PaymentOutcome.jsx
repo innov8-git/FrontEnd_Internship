@@ -149,6 +149,9 @@ export function PaymentSuccess({ enrollment, orderId }) {
           ? 'Your payment is confirmed. Your team starts as soon as every member has joined, been assessed and paid.'
           : 'Your day-wise schedule, SOPs and first tasks are unlocked.'}
       </p>
+      <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900">
+        Your official Internship Offer Letter will be prepared by the admissions team and sent to your registered email within 1–2 business days.
+      </p>
       <dl className="grid gap-2 pt-2 sm:grid-cols-2">
         {snapshot ? (
           <Detail label="Amount paid">{formatMoney(snapshot.payableAmount, snapshot.currency)}</Detail>

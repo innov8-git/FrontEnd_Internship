@@ -1366,6 +1366,12 @@ export function InternshipDetailsModal({
                       </p>
                     </div>
 
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200 max-w-lg mx-auto">
+                      <p className="font-medium">
+                        📬 Your official Internship Offer Letter will be prepared by the admissions team and sent to your registered email within 1–2 business days.
+                      </p>
+                    </div>
+
                     <div className="flex items-center justify-center gap-3 pt-2">
                       <Button variant="outline" onClick={handleResetAndClose}>
                         Close
