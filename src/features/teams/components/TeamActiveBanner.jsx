@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/shared/components/ui';
-import { CalendarDays, ListChecks, Rocket } from '@/shared/icons';
+import { ListChecks, Rocket } from '@/shared/icons';
 import { ROUTES } from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 
@@ -37,9 +37,6 @@ export function TeamActiveBanner({ className }) {
         <div className="flex flex-col gap-2 sm:flex-row lg:shrink-0">
           <Button as={Link} to={ROUTES.TASKS} leftIcon={ListChecks}>
             Open task board
-          </Button>
-          <Button as={Link} to={ROUTES.SCHEDULE} variant="outline" leftIcon={CalendarDays}>
-            View schedule
           </Button>
         </div>
       </div>

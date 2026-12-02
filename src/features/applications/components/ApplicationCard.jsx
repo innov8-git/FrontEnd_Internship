@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, CardFooter, StatusBadge } from '@/shared/components/ui';
-import { Award, CalendarDays, CreditCard, RotateCcw } from '@/shared/icons';
+import { Award, ClipboardList, CreditCard, RotateCcw } from '@/shared/icons';
 import { ENROLLMENT_STATUS, PAYMENT_STATUS, ROUTES, paths } from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 import { formatDate, formatDuration, formatMoney } from '@/shared/utils/helpers';
@@ -15,7 +15,7 @@ function getPrimaryAction(enrollment) {
         : { label: 'Complete payment', to: paths.payment(enrollment._id), icon: CreditCard };
     case ENROLLMENT_STATUS.ACTIVE:
     case ENROLLMENT_STATUS.IN_PROGRESS:
-      return { label: 'Open schedule', to: ROUTES.SCHEDULE, icon: CalendarDays };
+      return { label: 'Open tasks', to: ROUTES.TASKS, icon: ClipboardList };
     case ENROLLMENT_STATUS.COMPLETED:
       return { label: 'View certificate', to: ROUTES.CERTIFICATE, icon: Award };
     default:
