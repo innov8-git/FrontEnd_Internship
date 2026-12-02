@@ -5,7 +5,7 @@ import { ENROLLMENT_TYPE, ROUTES, SUPPORT_EMAIL, paths } from '@/shared/constant
 import {
   ArrowRight,
   Ban,
-  CalendarDays,
+  ClipboardList,
   Hourglass,
   LayoutDashboard,
   LifeBuoy,
@@ -134,8 +134,8 @@ export function PaymentSuccess({ enrollment, orderId }) {
               View your team
             </Button>
           ) : null}
-          <Button as={Link} to={ROUTES.SCHEDULE} variant="outline" leftIcon={CalendarDays}>
-            View your schedule
+          <Button as={Link} to={ROUTES.TASKS} variant="outline" leftIcon={ClipboardList}>
+            View your tasks
           </Button>
           <Button as={Link} to={ROUTES.DASHBOARD} rightIcon={ArrowRight}>
             Go to dashboard
