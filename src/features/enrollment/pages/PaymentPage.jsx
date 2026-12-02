@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useEnrollment } from '@/features/applications/hooks/useApplications';
+import { InternshipDetailsModal } from '@/features/internships/components/InternshipDetailsModal';
 import {
   Button,
   Card,
@@ -10,12 +11,13 @@ import {
   ErrorState,
   Input,
   PageHeader,
-  SkeletonCard,
+  PageLoader,
   toast,
 } from '@/shared/components/ui';
 import {
   ACTIVE_ENROLLMENT_STATUSES,
   ENROLLMENT_STATUS,
+  ENROLLMENT_TYPE,
   PAYMENT_PROVIDER,
   PAYMENT_STATUS,
   ROUTES,
@@ -38,25 +40,18 @@ import { planDesignationId } from '../utils/plans';
 
 const IS_TEST_MODE = USE_MOCKS || PAYMENT_PROVIDER === 'mock';
 
-function PaymentSkeleton() {
-  return (
-    <div role="status" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-      <span className="sr-only">Loading your order…</span>
-      <SkeletonCard lines={6} />
-      <SkeletonCard lines={4} />
-    </div>
-  );
-}
-
 /**
- * Review and pay (SN9): order summary from the enrollment's locked price snapshot, then
- * "Pay ₹X" creates a server order and opens the checkout for its provider. Nothing is ever marked
- * paid here — the status page waits for the server's confirmation.
+ * Review & Payment page for /payment/:enrollmentId.
+ * - Individual enrollments: reuses InternshipDetailsModal at Step 3 (Review & Payment) for visual
+ *   and transactional consistency across all individual entry points.
+ * - Team / Group enrollments: renders the dedicated consolidated single-payer team checkout with
+ *   group discount breakdown, optional TPO reference code validation, and PayPanel/GatewayCheckout.
  */
 export function PaymentPage() {
   useDocumentTitle('Review and pay');
   const { enrollmentId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const enrollmentQuery = useEnrollment(enrollmentId, { staleTime: 0 });
   const latestTermsVersion = useTerms().data?.version ?? null;
@@ -75,18 +70,25 @@ export function PaymentPage() {
   const debouncedReferralCode = useDebounce(referralCode.trim().toUpperCase(), 400);
 
   const enrollment = enrollmentQuery.data ?? null;
+  const isTeamEnrollment = Boolean(
+    enrollment?.teamId ||
+      enrollment?.enrollmentType === ENROLLMENT_TYPE.TEAM ||
+      Number(enrollment?.priceSnapshot?.seatCount) > 1,
+  );
 
-  // Pre-populate referral code if already saved on enrollment snapshot or user profile
+  // Pre-populate referral code if already saved on enrollment snapshot or user profile (team checkout)
   useEffect(() => {
+    if (!isTeamEnrollment) return;
     const existingCode =
       enrollment?.priceSnapshot?.referralCode || user?.referralCodeUsed || '';
     if (existingCode && !referralCode) {
       setReferralCode(String(existingCode).trim().toUpperCase());
     }
-  }, [enrollment?.priceSnapshot?.referralCode, user?.referralCodeUsed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isTeamEnrollment, enrollment?.priceSnapshot?.referralCode, user?.referralCodeUsed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Live validate optional TPO reference code
+  // Live validate optional TPO reference code for team checkout
   useEffect(() => {
+    if (!isTeamEnrollment) return;
     const seq = ++referralSeqRef.current;
 
     if (!debouncedReferralCode) {
@@ -123,39 +125,23 @@ export function PaymentPage() {
           setIsCheckingReferral(false);
         }
       });
-  }, [debouncedReferralCode]);
-
-  const header = (
-    <PageHeader
-      eyebrow="Checkout"
-      title="Review and pay"
-      description="Check your order, then pay securely. Your internship unlocks as soon as the bank confirms the payment."
-    />
-  );
+  }, [isTeamEnrollment, debouncedReferralCode]);
 
   if (enrollmentQuery.isLoading) {
-    return (
-      <div className="space-y-6">
-        <EnrollmentStepper current={ENROLLMENT_STEP.PAYMENT} />
-        {header}
-        <PaymentSkeleton />
-      </div>
-    );
+    return <PageLoader label="Loading your payment details…" />;
   }
 
   if (enrollmentQuery.isError || !enrollment) {
-    const notFound = getErrorStatus(enrollmentQuery.error) === 404;
+    const notFound = !enrollmentQuery.isError || getErrorStatus(enrollmentQuery.error) === 404;
     return (
-      <div className="space-y-6">
-        <EnrollmentStepper current={ENROLLMENT_STEP.PAYMENT} />
-        {header}
+      <div className="py-12">
         {notFound ? (
           <EmptyState
             icon={Receipt}
             title="We couldn't find this enrollment"
             description="The link may be incomplete, or the enrollment belongs to another account."
             action={
-              <Button as={Link} to={ROUTES.DASHBOARD} leftIcon={LayoutDashboard}>
+              <Button onClick={() => navigate(ROUTES.DASHBOARD)} leftIcon={LayoutDashboard}>
                 Go to dashboard
               </Button>
             }
@@ -171,10 +157,22 @@ export function PaymentPage() {
     );
   }
 
+  // Individual enrollments use the unified InternshipDetailsModal at Step 3 (Review & Payment)
+  if (!isTeamEnrollment) {
+    return (
+      <InternshipDetailsModal
+        open={true}
+        onClose={() => navigate(ROUTES.DASHBOARD)}
+        enrollment={enrollment}
+        initialStep={3}
+      />
+    );
+  }
+
+  // Team / Group enrollments use the consolidated single-payer team checkout page
   const isPaid = ACTIVE_ENROLLMENT_STATUSES.includes(enrollment.status);
   const isPayable = enrollment.status === ENROLLMENT_STATUS.PENDING_PAYMENT;
   const emailBlocked = user?.emailVerified === false;
-  // The latest terms version must be accepted for this enrollment (SD5).
   const termsMissing =
     !enrollment.termsAcceptedVersion ||
     (latestTermsVersion !== null &&
@@ -182,7 +180,6 @@ export function PaymentPage() {
     isErrorCode(createOrder.error, 'TERMS_NOT_ACCEPTED');
   const lastFailed = enrollment.paymentStatus === PAYMENT_STATUS.FAILED;
   const lastPending = enrollment.paymentStatus === PAYMENT_STATUS.PENDING;
-  // Paid but not activated yet (e.g. held for a review): never ask for a second payment.
   const inReview = isPayable && enrollment.paymentStatus === PAYMENT_STATUS.SUCCESS;
   const referralBlocked = Boolean(referralCode.trim() && (referralError || isCheckingReferral));
   const canPay =
@@ -207,7 +204,6 @@ export function PaymentPage() {
     if (!canPay) return;
     const trimmedRefCode = referralCode.trim().toUpperCase();
     if (order && !trimmedRefCode) {
-      // Reopen the order created a moment ago (e.g. the student closed the checkout).
       setCheckoutOpen(true);
       return;
     }
@@ -224,7 +220,6 @@ export function PaymentPage() {
         },
         onError: (error) => {
           if (isErrorCode(error, 'EMAIL_NOT_VERIFIED')) {
-            // The server is the source of truth: show the verification notice.
             updateUser({ emailVerified: false });
             return;
           }
@@ -232,11 +227,10 @@ export function PaymentPage() {
             enrollmentQuery.refetch();
             return;
           }
-          // 409: already paid, or a payment is still being confirmed — show the current state.
           if (getErrorStatus(error) === 409) enrollmentQuery.refetch();
           toast.error("We couldn't start the payment", { description: getErrorMessage(error) });
         },
-      }
+      },
     );
   };
 
@@ -253,7 +247,7 @@ export function PaymentPage() {
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
         <p className="text-sm font-medium text-emerald-900">Nothing left to pay</p>
         <p className="mt-1 text-sm text-emerald-800">
-          Your internship is active. Pick up your schedule and tasks from the dashboard.
+          Your team internship is active. Pick up your schedule and tasks from the dashboard.
         </p>
         <Button
           as={Link}
@@ -303,7 +297,7 @@ export function PaymentPage() {
       <PageHeader
         eyebrow="Checkout"
         title="Review and pay"
-        description="Check your order, then pay securely. Your internship unlocks as soon as the bank confirms the payment."
+        description="Check your consolidated team order, then pay securely. Your team unlocks as soon as the bank confirms the payment."
         backTo={isPayable ? { label: 'Back to plan & terms', to: enrollLink } : undefined}
       />
 

@@ -19,6 +19,7 @@ export const USER_STATUS_OPTIONS = Object.values(USER_STATUS).map(toStatusOption
 export const ENROLLMENT_STATUS_OPTIONS = Object.values(ENROLLMENT_STATUS).map(toStatusOption);
 export const PAYMENT_STATUS_OPTIONS = [
   { value: PAYMENT_STATUS.SUCCESS, label: 'Success' },
+  { value: PAYMENT_STATUS.PENDING, label: 'Pending' },
   { value: PAYMENT_STATUS.FAILED, label: 'Failed' },
   { value: PAYMENT_STATUS.REFUNDED, label: 'Refund' },
 ];
@@ -113,6 +114,18 @@ export const ATTENTION_REASONS = Object.freeze({
 
 /** Stats refresh while the dashboard is open (React Query pauses it in background tabs). */
 export const DASHBOARD_REFRESH_MS = 60 * 1000;
+
+/** Offer letter status filter options. */
+export const OFFER_LETTER_STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SENT', label: 'Sent' },
+];
+
+export const OFFER_LETTER_STATUS_TABS = [
+  { value: '', label: 'All' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SENT', label: 'Sent' },
+];
 
 /** Long lookup lists (designations, admins) fetched once for filter selects. */
 export const OPTIONS_PAGE_LIMIT = 100;

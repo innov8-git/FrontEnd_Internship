@@ -130,11 +130,10 @@ describe('FeaturedInternships Section & Partner Companies', () => {
     const submitBtn = screen.getByRole('button', { name: /Submit Application/i });
     await user.click(submitBtn);
 
-    // Verify Step 3: Demo Payment tab opens directly after application submission
+    // Verify Step 3: Payment tab opens directly after application submission
     expect(
-      await screen.findByText(/Demo Payment Mode/i),
+      await screen.findByText(/Fee & Charges Breakdown/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Fee & Charges Breakdown/i)).toBeInTheDocument();
     expect(screen.queryByText(/Direct Platform Concession/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/₹1,999/i).length).toBeGreaterThan(0);
   });
@@ -270,7 +269,7 @@ describe('FeaturedInternships Section & Partner Companies', () => {
     await user.click(submitBtn);
 
     expect(
-      await screen.findByText(/Demo Payment Mode/i),
+      await screen.findByText(/Fee & Charges Breakdown/i),
     ).toBeInTheDocument();
   });
 });

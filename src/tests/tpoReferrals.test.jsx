@@ -170,9 +170,11 @@ describe('InternshipDetailsModal Step 3 Demo Payment TPO Reference Code', () => 
       tpoName: 'Dr. Rahul Sharma',
       college: 'PIT',
     });
-    const checkoutSpy = vi.spyOn(paymentService, 'completeDemoCheckout').mockResolvedValueOnce({
+    const checkoutSpy = vi.spyOn(paymentService, 'initiateHdfcCheckout').mockResolvedValueOnce({
       success: true,
-      orderId: 'DEMO-TXN-88888888',
+      orderId: 'ORD-TXN-88888888',
+      enrollmentId: 'enr-tpo-1',
+      paymentUrl: 'https://smartgateway.hdfcuat.bank.in/pay/test',
       referralCodeUsed: 'TPO-RS-7K4M9',
       tpoName: 'Dr. Rahul Sharma',
     });
@@ -211,8 +213,8 @@ describe('InternshipDetailsModal Step 3 Demo Payment TPO Reference Code', () => 
       'Dr. Rahul Sharma (PIT)',
     );
 
-    // Complete Demo Checkout
-    await user.click(screen.getByRole('button', { name: /complete demo checkout/i }));
+    // Initiate HDFC SmartGateway Checkout
+    await user.click(screen.getByRole('button', { name: /pay ₹/i }));
 
     await waitFor(() => {
       expect(checkoutSpy).toHaveBeenCalledWith(
@@ -222,9 +224,6 @@ describe('InternshipDetailsModal Step 3 Demo Payment TPO Reference Code', () => 
         }),
       );
     });
-
-    expect(await screen.findByText(/demo payment successful/i)).toBeInTheDocument();
-    expect(screen.getByText('TPO-RS-7K4M9')).toBeInTheDocument();
   });
 });
 

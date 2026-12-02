@@ -14,11 +14,17 @@ export const assignTask = (progressId, assignedToId) =>
  * Multipart submission: 1-5 screenshots (png/jpg/webp, 5 MB each), a description of at
  * least 50 characters and a https://github.com/ link.
  */
-export const submitTask = (progressId, { screenshots = [], description, githubUrl }, { onUploadProgress } = {}) => {
+export const submitTask = (
+  progressId,
+  { screenshots = [], description, githubUrl, frontendGithubUrl, backendGithubUrl },
+  { onUploadProgress } = {},
+) => {
   const form = new FormData();
   screenshots.forEach((file) => form.append('screenshots', file));
   form.append('description', description ?? '');
-  form.append('githubUrl', githubUrl ?? '');
+  form.append('githubUrl', githubUrl || frontendGithubUrl || backendGithubUrl || '');
+  if (frontendGithubUrl) form.append('frontendGithubUrl', frontendGithubUrl);
+  if (backendGithubUrl) form.append('backendGithubUrl', backendGithubUrl);
   return api.post(`/tasks/${encodeURIComponent(progressId)}/submissions`, form, {
     onUploadProgress,
   });

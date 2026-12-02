@@ -1,4 +1,4 @@
-import { ROLES, getPrimaryRole } from './roles';
+import { ROLES, getPrimaryRole, hasRole } from './roles';
 
 /** Every route pattern in the app. Build concrete URLs with `paths.*` or `buildPath`. */
 export const ROUTES = Object.freeze({
@@ -74,6 +74,7 @@ export const ROUTES = Object.freeze({
   ADMIN_TRAINER_REPORTS: '/admin/trainers/:trainerId/reports',
   ADMIN_TPOS: '/admin/tpos',
   ADMIN_CERTIFICATES: '/admin/certificates',
+  ADMIN_OFFER_LETTERS: '/admin/offer-letters',
   ADMIN_AUDIT: '/admin/audit',
   ADMIN_PROFILE: '/admin/profile',
 });
@@ -150,4 +151,56 @@ export function getSafeRedirect(target) {
   if (typeof target !== 'string') return null;
   if (!target.startsWith('/') || target.startsWith('//')) return null;
   return target;
+}
+
+const STUDENT_ONLY_PREFIXES = [
+  '/dashboard',
+  '/schedule',
+  '/tasks',
+  '/certificate',
+  '/team/new',
+  '/github/callback',
+  '/assessment',
+  '/enroll',
+  '/payment',
+];
+
+function matchesPrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/** Checks whether a relative path is permitted for the given user's roles. */
+export function isRouteAllowedForUser(target, user) {
+  const safe = getSafeRedirect(target);
+  if (!safe || !user) return false;
+  const pathname = safe.split(/[?#]/)[0];
+
+  if (matchesPrefix(pathname, '/admin')) return hasRole(user, ROLES.ADMIN);
+  if (matchesPrefix(pathname, '/trainer')) return hasRole(user, ROLES.TRAINER);
+  if (matchesPrefix(pathname, '/tpo')) return hasRole(user, ROLES.TPO);
+
+  const isTeamDashboard = pathname.startsWith('/team/') && !pathname.startsWith('/team/invite/');
+  if (isTeamDashboard || STUDENT_ONLY_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))) {
+    return hasRole(user, ROLES.STUDENT);
+  }
+
+  return true;
+}
+
+/**
+ * Resolves the post-auth destination for `user`: uses `target` only when it is a safe
+ * same-app non-auth URL allowed for `user`'s role; otherwise falls back to `getHomeRoute(user)`.
+ */
+export function resolvePostAuthRedirect(target, user) {
+  const safe = getSafeRedirect(target);
+  if (
+    safe &&
+    safe !== ROUTES.LOGIN &&
+    !safe.startsWith('/register') &&
+    !safe.startsWith('/check-email') &&
+    isRouteAllowedForUser(safe, user)
+  ) {
+    return safe;
+  }
+  return getHomeRoute(user);
 }

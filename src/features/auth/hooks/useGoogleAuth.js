@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { toast } from '@/shared/components/ui';
-import { USE_MOCKS, getHomeRoute, getSafeRedirect } from '@/shared/constants';
+import { USE_MOCKS, getSafeRedirect, resolvePostAuthRedirect } from '@/shared/constants';
 import { describeAuthError } from '../utils/authErrors';
 
 const GIS_SCRIPT_ID = 'google-identity-services-script';
@@ -104,7 +104,7 @@ export function useGoogleAuth(options = {}) {
         }
 
         if (mountedRef.current) {
-          navigate(redirectTo ?? getHomeRoute(user), { replace: true });
+          navigate(resolvePostAuthRedirect(redirectTo, user), { replace: true });
         }
         return user;
       } catch (err) {
@@ -135,6 +135,29 @@ export function useGoogleAuth(options = {}) {
     [effectiveReferralCode, loginWithGoogle, mode, navigate, onError, onSuccess, redirectTo],
   );
 
+  // Passively initialize GIS and attempt One Tap prompt if configured
+  useEffect(() => {
+    if (!clientId || isMockMode) return;
+    loadGoogleScript().then((google) => {
+      if (!google?.accounts?.id || !mountedRef.current) return;
+      try {
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            if (response?.credential) {
+              handleCredentialResponse({ credential: response.credential });
+            }
+          },
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        google.accounts.id.prompt();
+      } catch {
+        // Passive prompt failure is non-fatal
+      }
+    });
+  }, [clientId, handleCredentialResponse, isMockMode]);
+
   /**
    * Triggers the Google sign-in workflow.
    */
@@ -161,58 +184,66 @@ export function useGoogleAuth(options = {}) {
     // 2. Real GIS flow
     try {
       const google = await loadGoogleScript();
-      if (!google?.accounts?.id) {
+      if (!google?.accounts) {
         throw new Error('Google Identity Services failed to load.');
       }
 
-      google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (response) => {
-          if (response?.credential) {
-            handleCredentialResponse({ credential: response.credential });
-          } else {
-            if (mountedRef.current) {
-              setIsPending(false);
+      // Priority 1: Direct OAuth2 code popup client (best for custom button clicks)
+      // Directly opens the Google popup inside the user gesture to avoid popup blockers.
+      if (google.accounts.oauth2?.initCodeClient) {
+        const codeClient = google.accounts.oauth2.initCodeClient({
+          client_id: clientId,
+          scope: 'openid email profile',
+          ux_mode: 'popup',
+          callback: (response) => {
+            if (response?.code) {
+              handleCredentialResponse({ code: response.code });
+            } else {
+              if (mountedRef.current) setIsPending(false);
+              inFlightRef.current = false;
             }
-            inFlightRef.current = false;
-          }
-        },
-        auto_select: false,
-        cancel_on_tap_outside: true,
-      });
-
-      // Prompt the user with Google One-Tap; if One-Tap is unavailable/suppressed,
-      // open the explicit GIS OAuth2 code popup which posts { code } to POST /auth/google.
-      google.accounts.id.prompt((notification) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          if (google.accounts.oauth2?.initCodeClient) {
-            const codeClient = google.accounts.oauth2.initCodeClient({
-              client_id: clientId,
-              scope: 'openid email profile',
-              ux_mode: 'popup',
-              callback: (response) => {
-                if (response?.code) {
-                  handleCredentialResponse({ code: response.code });
-                } else {
-                  if (mountedRef.current) setIsPending(false);
-                  inFlightRef.current = false;
-                }
-              },
-              error_callback: () => {
-                if (mountedRef.current) setIsPending(false);
-                inFlightRef.current = false;
-              },
-            });
-            codeClient.requestCode();
-          } else {
+          },
+          error_callback: (err) => {
             if (mountedRef.current) setIsPending(false);
             inFlightRef.current = false;
-            toast.error('Google sign-in popup was blocked', {
-              description: 'Please allow popups for this site and try again.',
-            });
+            if (err?.type && err.type !== 'popup_closed' && err.type !== 'user_cancelled') {
+              toast.error('Google sign-in was cancelled or encountered an issue.');
+            }
+          },
+        });
+        codeClient.requestCode();
+        return;
+      }
+
+      // Priority 2: Fallback to Google ID One-Tap prompt
+      if (google.accounts.id) {
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            if (response?.credential) {
+              handleCredentialResponse({ credential: response.credential });
+            } else {
+              if (mountedRef.current) setIsPending(false);
+              inFlightRef.current = false;
+            }
+          },
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+
+        google.accounts.id.prompt((notification) => {
+          if (
+            notification.isNotDisplayed() ||
+            notification.isSkippedMoment() ||
+            notification.isDismissedMoment()
+          ) {
+            if (mountedRef.current) setIsPending(false);
+            inFlightRef.current = false;
           }
-        }
-      });
+        });
+      } else {
+        throw new Error('Google accounts SDK is not available.');
+      }
     } catch (err) {
       if (mountedRef.current) {
         setError(err);

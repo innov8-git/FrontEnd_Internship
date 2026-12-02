@@ -92,20 +92,60 @@ export function AttemptCard({ submission, isLatest = false, showSubmitter = fals
           </p>
         </div>
 
-        {submission.githubUrl ? (
-          <div className="min-w-0">
-            <SectionLabel>GitHub link</SectionLabel>
-            <a
-              href={submission.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm"
-            >
-              <GithubIcon className="h-4 w-4 shrink-0 text-slate-700" />
-              <span className="min-w-0 break-all">{submission.githubUrl}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
+        {submission.frontendGithubUrl || submission.backendGithubUrl || submission.githubUrl ? (
+          <div className="min-w-0 space-y-1.5">
+            <SectionLabel>
+              {submission.frontendGithubUrl && submission.backendGithubUrl
+                ? 'GitHub links'
+                : 'GitHub link'}
+            </SectionLabel>
+            {submission.frontendGithubUrl ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                {submission.backendGithubUrl ? (
+                  <span className="text-xs font-semibold text-slate-500">Frontend:</span>
+                ) : null}
+                <a
+                  href={submission.frontendGithubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link inline-flex max-w-full items-center gap-1.5 text-sm"
+                >
+                  <GithubIcon className="h-4 w-4 shrink-0 text-slate-700" />
+                  <span className="min-w-0 break-all">{submission.frontendGithubUrl}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </div>
+            ) : null}
+            {submission.backendGithubUrl ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="text-xs font-semibold text-slate-500">Backend:</span>
+                <a
+                  href={submission.backendGithubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link inline-flex max-w-full items-center gap-1.5 text-sm"
+                >
+                  <GithubIcon className="h-4 w-4 shrink-0 text-slate-700" />
+                  <span className="min-w-0 break-all">{submission.backendGithubUrl}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </div>
+            ) : null}
+            {!submission.frontendGithubUrl && !submission.backendGithubUrl && submission.githubUrl ? (
+              <a
+                href={submission.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm"
+              >
+                <GithubIcon className="h-4 w-4 shrink-0 text-slate-700" />
+                <span className="min-w-0 break-all">{submission.githubUrl}</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : null}
           </div>
         ) : null}
 

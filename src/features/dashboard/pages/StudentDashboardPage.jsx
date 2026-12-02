@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ErrorState, StatusBanner } from '@/shared/components/ui';
 import { Award } from '@/shared/icons';
 import { ENROLLMENT_STATUS, ROUTES, SUPPORT_EMAIL } from '@/shared/constants';
 import { useAuth, useDocumentTitle } from '@/shared/hooks';
+import { InternshipDetailsModal } from '@/features/internships/components/InternshipDetailsModal';
 import { ApplicationsSection } from '../components/ApplicationsSection';
 import { CertificateStatusCard } from '../components/CertificateStatusCard';
+import { OfferLetterStatusCard } from '../components/OfferLetterStatusCard';
 import { DashboardSkeleton } from '../components/DashboardSkeleton';
 import { EnrollmentSwitcher } from '../components/EnrollmentSwitcher';
 import { GithubStatusChip } from '../components/GithubStatusChip';
@@ -77,6 +80,7 @@ function ActiveDashboard({ dashboard }) {
             isTeam={isTeam}
             team={team}
             teamId={teamId}
+            enrollment={enrollment}
             connection={githubQuery.data}
             isLoading={githubQuery.isLoading}
             isError={githubQuery.isError}
@@ -96,6 +100,9 @@ function ActiveDashboard({ dashboard }) {
 
       {/* Dedicated Assigned Mentor Profile */}
       <MentorProfileCard mentor={enrollment?.mentor} enrollment={enrollment} />
+
+      {/* Offer Letter Status */}
+      <OfferLetterStatusCard offerLetter={enrollment?.offerLetter} />
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <UpcomingDaysCard
@@ -131,17 +138,27 @@ function ActiveDashboard({ dashboard }) {
 }
 
 function PendingPaymentDashboard({ enrollment, user }) {
+  const [payModalOpen, setPayModalOpen] = useState(false);
+
   return (
     <>
       <PaymentPendingBanner
         enrollment={enrollment}
         emailVerified={user?.emailVerified !== false}
         email={user?.email}
+        onPay={() => setPayModalOpen(true)}
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <LockedScheduleTeaser enrollment={enrollment} className="lg:col-span-2" />
         <PaymentUnlocksCard />
       </div>
+
+      <InternshipDetailsModal
+        open={payModalOpen}
+        onClose={() => setPayModalOpen(false)}
+        enrollment={enrollment}
+        initialStep={3}
+      />
     </>
   );
 }

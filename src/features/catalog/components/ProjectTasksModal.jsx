@@ -24,7 +24,7 @@ import {
   Upload,
 } from '@/shared/icons';
 import { generateDailyTasksForProject, WORKING_DAYS_BY_DURATION } from '../utils/projectTaskGenerator';
-import { useUpdateProject } from '../hooks/useProjects';
+import { useProject, useUpdateProject } from '../hooks/useProjects';
 
 const DURATIONS = [
   { value: 1, label: '1 Month', days: 20 },
@@ -35,6 +35,10 @@ const DURATIONS = [
 
 export function ProjectTasksModal({ open, onClose, project }) {
   const fileInputRef = useRef(null);
+  const projectId = project?._id || project?.id;
+  const needsTemplateDetail = Boolean(open && projectId && project?.taskTemplates === undefined);
+  const projectDetailQuery = useProject(projectId, { enabled: needsTemplateDetail });
+  const effectiveProject = projectDetailQuery.data ?? project;
   const updateProjectMutation = useUpdateProject();
 
   const [selectedDuration, setSelectedDuration] = useState(1);
@@ -78,16 +82,16 @@ export function ProjectTasksModal({ open, onClose, project }) {
   const [slots, setSlots] = useState([]);
 
   useEffect(() => {
-    if (!project) return;
-    const savedSet = project.taskTemplates?.[selectedTrack]?.[selectedDuration];
+    if (!effectiveProject) return;
+    const savedSet = effectiveProject.taskTemplates?.[selectedTrack]?.[selectedDuration];
     if (Array.isArray(savedSet) && savedSet.length === targetDayCount) {
       setSlots(savedSet);
     } else {
       // Empty box slots by default so admin can insert tasks manually
-      setSlots(createEmptySlots(project, selectedTrack, targetDayCount));
+      setSlots(createEmptySlots(effectiveProject, selectedTrack, targetDayCount));
     }
     setIsDirty(false);
-  }, [project, selectedTrack, selectedDuration, targetDayCount]);
+  }, [effectiveProject, selectedTrack, selectedDuration, targetDayCount]);
 
   const configuredCount = useMemo(() => {
     return slots.filter((task) => Boolean(task.title?.trim())).length;
@@ -169,18 +173,18 @@ export function ProjectTasksModal({ open, onClose, project }) {
 
   // Save the current template set to project record in DB
   const handleSaveTemplateSet = () => {
-    if (!project) return;
+    if (!effectiveProject) return;
     const nextTemplates = {
-      ...(project.taskTemplates || {}),
+      ...(effectiveProject.taskTemplates || {}),
       [selectedTrack]: {
-        ...(project.taskTemplates?.[selectedTrack] || {}),
+        ...(effectiveProject.taskTemplates?.[selectedTrack] || {}),
         [selectedDuration]: slots,
       },
     };
 
     updateProjectMutation.mutate(
       {
-        id: project._id || project.id,
+        id: effectiveProject._id || effectiveProject.id,
         data: { taskTemplates: nextTemplates },
       },
       {
@@ -344,9 +348,12 @@ export function ProjectTasksModal({ open, onClose, project }) {
                 variant="primary"
                 leftIcon={Save}
                 loading={updateProjectMutation.isPending}
+                disabled={updateProjectMutation.isPending}
                 onClick={handleSaveTemplateSet}
               >
-                Save Template Set
+                {updateProjectMutation.isPending
+                  ? `Saving ${slots.length} tasks…`
+                  : 'Save Template Set'}
               </Button>
             </div>
           </div>

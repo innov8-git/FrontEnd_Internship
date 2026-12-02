@@ -32,6 +32,11 @@ export const getAdminCertificates = (params = {}) => api.get('/admin/certificate
 export const resendCertificateEmail = (id) =>
   api.post(`/admin/certificates/${encodeURIComponent(id)}/resend`);
 
+// Offer Letters
+export const getAdminOfferLetters = (params = {}) => api.get('/admin/offer-letters', params);
+export const sendOfferLetter = (enrollmentId) =>
+  api.post(`/admin/offer-letters/${encodeURIComponent(enrollmentId)}/send`);
+
 // Audit log (append-only)
 export const getAuditLogs = (params = {}) => api.get('/admin/audit-logs', params);
 

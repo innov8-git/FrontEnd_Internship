@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button, Card, CardFooter, ProgressBar, StatusBadge } from '@/shared/components/ui';
-import { ArrowRight, CalendarDays, ClipboardList, FolderGit2, Users } from '@/shared/icons';
+import { ArrowRight, ClipboardList, FolderGit2, Users } from '@/shared/icons';
 import { ENROLLMENT_STATUS, ROUTES, paths } from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 import { formatDate, pluralize } from '@/shared/utils/helpers';
@@ -142,16 +142,6 @@ export function ProgressCard({ enrollment, approved = 0, total = 0, team, classN
       ) : null}
 
       <CardFooter className="justify-start gap-1 sm:justify-end">
-        <Button
-          as={Link}
-          to={ROUTES.SCHEDULE}
-          variant="ghost"
-          size="sm"
-          leftIcon={CalendarDays}
-          className="h-10 sm:h-8"
-        >
-          Schedule
-        </Button>
         <Button
           as={Link}
           to={ROUTES.TASKS}

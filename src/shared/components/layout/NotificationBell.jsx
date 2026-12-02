@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/shared/components/ui';
-import { Bell, CheckCheck } from '@/shared/icons';
+import { Bell, Check, CheckCheck, Trash2, X } from '@/shared/icons';
 import { useAuth } from '@/shared/hooks';
 import {
+  clearNotifications,
+  deleteNotification,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -39,6 +41,20 @@ export function NotificationBell() {
 
   const markAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteNotification,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
+    },
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: clearNotifications,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     },
@@ -112,17 +128,30 @@ export function NotificationBell() {
                 </span>
               ) : null}
             </div>
-            {unreadCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => markAllMutation.mutate()}
-                disabled={markAllMutation.isPending}
-                className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
-              </button>
-            ) : null}
+            <div className="flex items-center gap-3">
+              {unreadCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => markAllMutation.mutate()}
+                  disabled={markAllMutation.isPending}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  Mark all read
+                </button>
+              ) : null}
+              {items.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => clearAllMutation.mutate()}
+                  disabled={clearAllMutation.isPending}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear all
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
@@ -132,37 +161,65 @@ export function NotificationBell() {
               </div>
             ) : (
               items.map((item) => (
-                <button
+                <div
                   key={item._id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleItemClick(item)}
                   className={cn(
-                    'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
+                    'group flex w-full items-start gap-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
                     !item.isRead && 'bg-brand-50/40 dark:bg-brand-950/20',
                   )}
                 >
-                  <span
-                    className={cn(
-                      'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                      item.isRead ? 'bg-transparent' : 'bg-brand-600',
-                    )}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {item.title}
-                    </p>
-                    {item.message ? (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                        {item.message}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleItemClick(item)}
+                    className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left"
+                  >
+                    <span
+                      className={cn(
+                        'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                        item.isRead ? 'bg-transparent' : 'bg-brand-600',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {item.title}
                       </p>
+                      {item.message ? (
+                        <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                          {item.message}
+                        </p>
+                      ) : null}
+                      <p className="text-[11px] text-slate-400">
+                        {formatRelativeTime(item.createdAt)}
+                      </p>
+                    </div>
+                  </button>
+                  <div className="mr-2 mt-2 flex shrink-0 items-center gap-0.5">
+                    {!item.isRead ? (
+                      <button
+                        type="button"
+                        title="Mark as read"
+                        aria-label={`Mark notification as read: ${item.title}`}
+                        disabled={markReadMutation.isPending}
+                        onClick={() => markReadMutation.mutate(item._id)}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-brand-600 dark:hover:bg-slate-700 dark:hover:text-brand-400"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                     ) : null}
-                    <p className="text-[11px] text-slate-400">
-                      {formatRelativeTime(item.createdAt)}
-                    </p>
+                    <button
+                      type="button"
+                      title="Delete notification"
+                      aria-label={`Delete notification: ${item.title}`}
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(item._id)}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-rose-600 dark:hover:bg-slate-700 dark:hover:text-rose-400"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
-                </button>
+                </div>
               ))
             )}
           </div>

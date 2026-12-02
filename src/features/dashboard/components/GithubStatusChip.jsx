@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Badge, Button, Skeleton } from '@/shared/components/ui';
-import { BadgeCheck, ExternalLink, GithubIcon, RefreshCw } from '@/shared/icons';
+import { BadgeCheck, ExternalLink, GithubIcon } from '@/shared/icons';
 import { ROUTES, paths } from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 import { formatRepoName } from '../utils/dashboardHelpers';
@@ -38,10 +38,8 @@ export function GithubStatusChip({
   isTeam = false,
   team,
   teamId,
-  connection,
+  enrollment,
   isLoading = false,
-  isError = false,
-  onRetry,
   className,
 }) {
   if (isTeam) {
@@ -96,63 +94,58 @@ export function GithubStatusChip({
     );
   }
 
-  if (isError) {
-    return (
-      <Row
-        className={className}
-        title="GitHub"
-        detail="We couldn't check your GitHub connection."
-        action={
-          onRetry ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={RefreshCw}
-              onClick={() => onRetry()}
-              className="h-10 sm:h-8"
-            >
-              Try again
-            </Button>
-          ) : null
-        }
-      />
-    );
-  }
-
-  if (connection?.connected) {
-    return (
-      <Row
-        className={className}
-        title={
-          <>
-            GitHub
-            <Badge variant="success" icon={BadgeCheck}>
-              Connected
-            </Badge>
-          </>
-        }
-        detail={
-          <span className="font-mono text-xs text-slate-600">
-            @{connection.githubUsername ?? 'unknown'}
-          </span>
-        }
-        action={
-          <Button as={Link} to={PROFILE_GITHUB} variant="ghost" size="sm" className="h-10 sm:h-8">
-            Manage
-          </Button>
-        }
-      />
-    );
-  }
+  const frontendRepo =
+    enrollment?.frontendGithubUrl || enrollment?.priceSnapshot?.frontendGithubUrl || '';
+  const backendRepo =
+    enrollment?.backendGithubUrl || enrollment?.priceSnapshot?.backendGithubUrl || '';
+  const hasAnyRepo = Boolean(frontendRepo || backendRepo);
 
   return (
     <Row
       className={className}
-      title="Connect GitHub"
-      detail="Link your account so your trainer can follow your repositories."
+      title={
+        <>
+          Project Repositories
+          {hasAnyRepo && (
+            <Badge variant="success" icon={BadgeCheck}>
+              Saved
+            </Badge>
+          )}
+        </>
+      }
+      detail={
+        hasAnyRepo ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {frontendRepo && (
+              <a
+                href={frontendRepo}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link inline-flex max-w-full items-center gap-1 font-mono text-xs"
+              >
+                <span>FE: {formatRepoName(frontendRepo)}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+            {backendRepo && (
+              <a
+                href={backendRepo}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link inline-flex max-w-full items-center gap-1 font-mono text-xs"
+              >
+                <span>BE: {formatRepoName(backendRepo)}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        ) : (
+          'Add your Frontend & Backend GitHub repo links so they auto-fill when submitting tasks.'
+        )
+      }
       action={
         <Button as={Link} to={PROFILE_GITHUB} variant="outline" size="sm" className="h-10 sm:h-8">
-          Connect GitHub
+          {hasAnyRepo ? 'Edit repos' : 'Add repo links'}
         </Button>
       }
     />

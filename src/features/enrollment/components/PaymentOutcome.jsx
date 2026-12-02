@@ -5,7 +5,7 @@ import { ENROLLMENT_TYPE, ROUTES, SUPPORT_EMAIL, paths } from '@/shared/constant
 import {
   ArrowRight,
   Ban,
-  CalendarDays,
+  ClipboardList,
   Hourglass,
   LayoutDashboard,
   LifeBuoy,
@@ -134,8 +134,8 @@ export function PaymentSuccess({ enrollment, orderId }) {
               View your team
             </Button>
           ) : null}
-          <Button as={Link} to={ROUTES.SCHEDULE} variant="outline" leftIcon={CalendarDays}>
-            View your schedule
+          <Button as={Link} to={ROUTES.TASKS} variant="outline" leftIcon={ClipboardList}>
+            View your tasks
           </Button>
           <Button as={Link} to={ROUTES.DASHBOARD} rightIcon={ArrowRight}>
             Go to dashboard
@@ -148,6 +148,9 @@ export function PaymentSuccess({ enrollment, orderId }) {
         {isTeam
           ? 'Your consolidated team payment is confirmed! Your team is now active — invite or track remaining teammates from your team page, and start working on your parallel tasks.'
           : 'Your day-wise schedule, SOPs and first tasks are unlocked.'}
+      </p>
+      <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900">
+        Your official Internship Offer Letter will be prepared by the admissions team and sent to your registered email within 1–2 business days.
       </p>
       <dl className="grid gap-2 pt-2 sm:grid-cols-2">
         {snapshot ? (

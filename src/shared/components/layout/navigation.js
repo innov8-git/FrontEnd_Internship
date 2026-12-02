@@ -3,7 +3,6 @@ import {
   BarChart3,
   Briefcase,
   Building2,
-  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
@@ -12,6 +11,7 @@ import {
   Inbox,
   IndianRupee,
   LayoutDashboard,
+  Mail,
   School,
   Sparkles,
   User,
@@ -57,7 +57,6 @@ export function getStudentNavigation({ teamId } = {}) {
       title: 'Learning',
       items: [
         { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard, end: true },
-        { label: 'Schedule', to: ROUTES.SCHEDULE, icon: CalendarDays },
         { label: 'Tasks', to: ROUTES.TASKS, icon: ClipboardList },
         {
           label: 'Team',
@@ -153,6 +152,7 @@ export function getAdminNavigation() {
         { label: 'Submissions', to: ROUTES.ADMIN_SUBMISSIONS, icon: ClipboardCheck },
         { label: 'Payments', to: ROUTES.ADMIN_PAYMENTS, icon: CreditCard },
         { label: 'Certificates', to: ROUTES.ADMIN_CERTIFICATES, icon: Award },
+        { label: 'Offer Letters', to: ROUTES.ADMIN_OFFER_LETTERS, icon: Mail },
         { label: 'Audit log', to: ROUTES.ADMIN_AUDIT, icon: History },
       ],
     },

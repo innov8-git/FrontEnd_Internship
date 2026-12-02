@@ -74,7 +74,7 @@ export function useStudentDashboard() {
     select: toList,
   });
 
-  const teamsQuery = useMyTeams();
+  const teamsQuery = useMyTeams({ enabled: listReady && (!isActive || isTeam) });
 
   const tasks = tasksQuery.data;
   const scheduleDays = scheduleQuery.data?.days;

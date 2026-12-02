@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildPath, getHomeRoute, getSafeRedirect, paths, ROUTES } from '@/shared/constants';
+import {
+  buildPath,
+  getHomeRoute,
+  getSafeRedirect,
+  paths,
+  resolvePostAuthRedirect,
+  ROUTES,
+} from '@/shared/constants';
 
 describe('route helpers', () => {
   it('fills params and query strings', () => {
@@ -28,5 +35,22 @@ describe('route helpers', () => {
     expect(getSafeRedirect('https://evil.example')).toBeNull();
     expect(getSafeRedirect('//evil.example')).toBeNull();
     expect(getSafeRedirect(null)).toBeNull();
+  });
+
+  it('ignores role-mismatched post-auth redirects and falls back to role home', () => {
+    const student = { roles: ['STUDENT'] };
+    const admin = { roles: ['ADMIN'] };
+    const trainer = { roles: ['TRAINER'] };
+    const tpo = { roles: ['TPO'] };
+
+    expect(resolvePostAuthRedirect('/dashboard', admin)).toBe('/admin');
+    expect(resolvePostAuthRedirect('/tasks/1', trainer)).toBe('/trainer');
+    expect(resolvePostAuthRedirect('/admin/users', student)).toBe('/dashboard');
+    expect(resolvePostAuthRedirect('/trainer/review/1', tpo)).toBe('/tpo/portal');
+
+    expect(resolvePostAuthRedirect('/tasks/1', student)).toBe('/tasks/1');
+    expect(resolvePostAuthRedirect('/admin/users', admin)).toBe('/admin/users');
+    expect(resolvePostAuthRedirect('/internships', admin)).toBe('/internships');
+    expect(resolvePostAuthRedirect('/profile', trainer)).toBe('/profile');
   });
 });

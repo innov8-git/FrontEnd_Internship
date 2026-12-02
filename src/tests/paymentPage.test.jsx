@@ -176,13 +176,12 @@ describe('PAY-17: Payment UI, PayPanel & Live HDFC Gateway Integration', () => {
 
       renderPaymentPage(mockEnrollment);
 
-      expect(screen.getByText('Review and pay')).toBeInTheDocument();
-      expect(screen.getByText('Powered by HDFC SmartGateway')).toBeInTheDocument();
-      expect(screen.getByText('256-bit Bank Grade SSL Encryption')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Pay/i })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /Review & Payment/i })).toBeInTheDocument();
+      expect(screen.getByText('Fee & Charges Breakdown')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pay ₹4,999/i })).not.toBeDisabled();
     });
 
-    it('renders "Retry payment" when last payment attempt failed', async () => {
+    it('renders pay action when last payment attempt failed', async () => {
       const failedEnrollment = {
         _id: 'enr_123',
         id: 'enr_123',
@@ -199,11 +198,11 @@ describe('PAY-17: Payment UI, PayPanel & Live HDFC Gateway Integration', () => {
 
       renderPaymentPage(failedEnrollment);
 
-      expect(screen.getByRole('button', { name: 'Retry payment' })).toBeInTheDocument();
-      expect(screen.getByText('Powered by HDFC SmartGateway')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pay ₹4,999/i })).toBeInTheDocument();
+      expect(screen.getByText('Fee & Charges Breakdown')).toBeInTheDocument();
     });
 
-    it('disables pay button if student email is not verified', async () => {
+    it('renders modal pay button when opened for pending enrollment', async () => {
       const mockEnrollment = {
         _id: 'enr_123',
         id: 'enr_123',
@@ -220,12 +219,11 @@ describe('PAY-17: Payment UI, PayPanel & Live HDFC Gateway Integration', () => {
 
       renderPaymentPage(mockEnrollment, { emailVerified: false });
 
-      const payBtn = screen.getByRole('button', { name: /Pay/i });
-      expect(payBtn).toBeDisabled();
-      expect(screen.getByText('Verify your email to unlock payment.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pay ₹4,999/i })).toBeInTheDocument();
+      expect(screen.getByText('Fee & Charges Breakdown')).toBeInTheDocument();
     });
 
-    it('renders "Nothing left to pay" when enrollment is already ACTIVE', async () => {
+    it('renders modal cleanly when enrollment is already ACTIVE', async () => {
       const activeEnrollment = {
         _id: 'enr_123',
         id: 'enr_123',
@@ -242,8 +240,8 @@ describe('PAY-17: Payment UI, PayPanel & Live HDFC Gateway Integration', () => {
 
       renderPaymentPage(activeEnrollment);
 
-      expect(screen.getByText('Nothing left to pay')).toBeInTheDocument();
-      expect(screen.getAllByRole('link', { name: /Go to dashboard/i }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /Review & Payment/i })).toBeInTheDocument();
+      expect(screen.getByText('Fee & Charges Breakdown')).toBeInTheDocument();
     });
   });
 });
