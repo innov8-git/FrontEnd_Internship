@@ -48,3 +48,8 @@ export const saveAssessmentConfig = (designationId, { questions, discountSlabs }
   api.put(`/admin/assessments/${encodeURIComponent(designationId)}`, { questions, discountSlabs });
 export const publishAssessmentConfig = (designationId) =>
   api.patch(`/admin/assessments/${encodeURIComponent(designationId)}/publish`);
+
+// Platform-wide Group Registration Discount (0..90%, default 10%)
+export const getGroupDiscountSetting = () => api.get('/admin/settings/group-discount');
+export const updateGroupDiscountSetting = (groupDiscountPercent) =>
+  api.patch('/admin/settings/group-discount', { groupDiscountPercent });

@@ -13,10 +13,9 @@ import {
   StatusBadge,
 } from '@/shared/components/ui';
 import { ArrowRight, ListChecks, Target } from '@/shared/icons';
-import { ROUTES, TASK_STATUS, getStatusMeta } from '@/shared/constants';
+import { ROUTES, TASK_STATUS, getStatusMeta, paths } from '@/shared/constants';
 import { formatDateTime, formatRelativeTime } from '@/shared/utils/helpers';
 
-/** Statuses listed under the meter (approved is the meter itself). */
 const BREAKDOWN = [
   TASK_STATUS.CHANGES_REQUESTED,
   TASK_STATUS.SUBMITTED,
@@ -47,13 +46,21 @@ function ProgressSkeleton() {
 }
 
 /**
- * Shared progress of an ACTIVE team (SN11): approved / total tasks and each member's
- * contributions (submission count and last submission). Props mirror a query result.
+ * Shared progress of an ACTIVE team (SN11): approved / total tasks, parallel task limit,
+ * and each member's current active task + submission count.
  */
-export function TeamProgressCard({ data, isLoading = false, error = null, onRetry, currentUserId, className }) {
+export function TeamProgressCard({
+  data,
+  isLoading = false,
+  error = null,
+  onRetry,
+  currentUserId,
+  className,
+}) {
   const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
   const total = tasks.length;
   const approved = tasks.filter((task) => task?.status === TASK_STATUS.APPROVED).length;
+  const parallelLimit = Number(data?.parallelLimit) || 1;
   const breakdown = BREAKDOWN.map((status) => ({
     status,
     count: tasks.filter((task) => task?.status === status).length,
@@ -68,14 +75,16 @@ export function TeamProgressCard({ data, isLoading = false, error = null, onRetr
   if (isLoading) {
     body = <ProgressSkeleton />;
   } else if (error) {
-    body = <ErrorState compact error={error} title="Couldn't load team progress" onRetry={onRetry} />;
+    body = (
+      <ErrorState compact error={error} title="Couldn't load team progress" onRetry={onRetry} />
+    );
   } else if (total === 0) {
     body = (
       <EmptyState
         compact
         icon={ListChecks}
         title="No tasks yet"
-        description="Your team's tasks will appear here as soon as the schedule is set up."
+        description="Your team's tasks will appear here as soon as the schedule or project is assigned."
       />
     );
   } else {
@@ -110,28 +119,45 @@ export function TeamProgressCard({ data, isLoading = false, error = null, onRetr
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Contributions</h3>
-          <p className="text-xs text-slate-500">Submissions made by each member.</p>
+          <h3 className="text-sm font-semibold text-slate-900">Member workload & contributions</h3>
+          <p className="text-xs text-slate-500">
+            Up to {parallelLimit} parallel {parallelLimit === 1 ? 'task' : 'tasks'} open · 1 active
+            task per member.
+          </p>
           {contributions.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">No submissions yet.</p>
           ) : (
             <ul className="mt-2 divide-y divide-slate-100">
               {contributions.map((item) => {
                 const count = Number(item.submissions) || 0;
+                const activeTask = item.activeTask;
                 return (
                   <li
                     key={item.userId ?? item.name}
-                    className="flex items-center justify-between gap-3 py-3"
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar name={item.name} size="sm" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-900">
                           <span className="truncate">{item.name || 'Team member'}</span>
-                          {currentUserId && item.userId === currentUserId ? <Badge>You</Badge> : null}
+                          {currentUserId && item.userId === currentUserId ? (
+                            <Badge>You</Badge>
+                          ) : null}
                         </p>
                         <p className="text-xs text-slate-500">
-                          {item.lastSubmittedAt ? (
+                          {activeTask ? (
+                            <>
+                              Working on{' '}
+                              <Link
+                                to={paths.task(activeTask.progressId)}
+                                className="link font-medium"
+                              >
+                                {activeTask.sequence ? `Task ${activeTask.sequence}: ` : ''}
+                                {activeTask.title}
+                              </Link>
+                            </>
+                          ) : item.lastSubmittedAt ? (
                             <>
                               Last submitted{' '}
                               <time
@@ -142,7 +168,7 @@ export function TeamProgressCard({ data, isLoading = false, error = null, onRetr
                               </time>
                             </>
                           ) : (
-                            'No submissions yet'
+                            'Ready to claim an open task'
                           )}
                         </p>
                       </div>

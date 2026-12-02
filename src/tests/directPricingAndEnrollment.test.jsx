@@ -69,16 +69,20 @@ describe('Direct Platform Charges & Discount Flow (Assessment Removed)', () => {
       expect(isMemberReady(member)).toBe(true);
     });
 
-    it('returns pay for their seat when joined but not paid', () => {
-      const member = { joined: true, paid: false, assessed: false };
-      expect(isMemberReady(member)).toBe(false);
-      expect(nextMissingStep(member)).toBe('pay for their seat');
+    it('returns leader payment step when joined but team is not yet paid', () => {
+      const teammate = { joined: true, paid: false, assessed: false, isLeader: false };
+      expect(isMemberReady(teammate)).toBe(false);
+      expect(nextMissingStep(teammate)).toBe('wait for team leader payment');
+
+      const leader = { joined: true, paid: false, assessed: false, isLeader: true };
+      expect(isMemberReady(leader)).toBe(false);
+      expect(nextMissingStep(leader)).toBe('complete the consolidated team payment');
     });
 
-    it('returns accept the invite when not joined', () => {
+    it('returns accept the invite & confirm college when not joined', () => {
       const member = { joined: false, paid: false, assessed: false };
       expect(isMemberReady(member)).toBe(false);
-      expect(nextMissingStep(member)).toBe('accept the invite');
+      expect(nextMissingStep(member)).toBe('accept the invite & confirm college');
     });
   });
 

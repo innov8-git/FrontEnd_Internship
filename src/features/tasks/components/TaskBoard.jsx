@@ -12,7 +12,7 @@ function CountPill({ value }) {
   );
 }
 
-function BoardColumn({ column, tasks }) {
+function BoardColumn({ column, tasks, teamContext, allTasks, currentUserId }) {
   const headingId = useId();
   return (
     <section
@@ -29,7 +29,13 @@ function BoardColumn({ column, tasks }) {
         <ul className="space-y-3">
           {tasks.map((task) => (
             <li key={task._id}>
-              <TaskCard progress={task} variant="compact" />
+              <TaskCard
+                progress={task}
+                variant="compact"
+                teamContext={teamContext}
+                allTasks={allTasks}
+                currentUserId={currentUserId}
+              />
             </li>
           ))}
         </ul>
@@ -46,9 +52,16 @@ function BoardColumn({ column, tasks }) {
  * Board layout (lg and up, GP5): To do (available + changes requested), In progress, In review
  * (submitted) and Done (approved) as columns, with locked tasks in their own row underneath.
  */
-export function TaskBoard({ tasks = [], className }) {
+export function TaskBoard({
+  tasks = [],
+  allTasks = tasks,
+  teamContext = null,
+  currentUserId = null,
+  className,
+}) {
   const lockedHeadingId = useId();
   const locked = sortBySequence(tasks.filter((task) => LOCKED_GROUP.statuses.includes(task.status)));
+  const isTeam = Boolean(teamContext || tasks.some((t) => t?.unlockMode === 'TEAM_CONCURRENCY'));
 
   return (
     <div className={cn('space-y-6', className)}>
@@ -61,6 +74,9 @@ export function TaskBoard({ tasks = [], className }) {
               tasks.filter((task) => column.statuses.includes(task.status)),
               column.statuses,
             )}
+            teamContext={teamContext}
+            allTasks={allTasks}
+            currentUserId={currentUserId}
           />
         ))}
       </div>
@@ -77,13 +93,22 @@ export function TaskBoard({ tasks = [], className }) {
             </h2>
             <CountPill value={locked.length} />
             <p className="text-sm text-slate-500">
-              These unlock when their prerequisite tasks are approved.
+              {isTeam
+                ? 'These unlock automatically as soon as an active team task is submitted.'
+                : 'These unlock when their prerequisite tasks are approved.'}
             </p>
           </div>
           <ul className="grid grid-cols-2 gap-3 xl:grid-cols-3">
             {locked.map((task) => (
               <li key={task._id}>
-                <TaskCard progress={task} variant="compact" className="h-full" />
+                <TaskCard
+                  progress={task}
+                  variant="compact"
+                  teamContext={teamContext}
+                  allTasks={allTasks}
+                  currentUserId={currentUserId}
+                  className="h-full"
+                />
               </li>
             ))}
           </ul>
@@ -94,14 +119,25 @@ export function TaskBoard({ tasks = [], className }) {
 }
 
 /** List layout (mobile, or by choice on desktop): every task in sequence order. */
-export function TaskList({ tasks = [], className }) {
+export function TaskList({
+  tasks = [],
+  allTasks = tasks,
+  teamContext = null,
+  currentUserId = null,
+  className,
+}) {
   return (
     <section aria-label="Tasks" className={className}>
       <h2 className="sr-only">Task list</h2>
       <ul className="space-y-3">
         {sortBySequence(tasks).map((task) => (
           <li key={task._id}>
-            <TaskCard progress={task} />
+            <TaskCard
+              progress={task}
+              teamContext={teamContext}
+              allTasks={allTasks}
+              currentUserId={currentUserId}
+            />
           </li>
         ))}
       </ul>

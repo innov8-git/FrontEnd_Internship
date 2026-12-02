@@ -2,12 +2,11 @@ import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Skeleton } from '@/shared/components/ui';
 import { ArrowRight, CheckCircle2, CreditCard, Hourglass, Mail } from '@/shared/icons';
-import { MEMBER_STATUS, paths } from '@/shared/constants';
+import { DEFAULT_GROUP_DISCOUNT_PERCENT, MEMBER_STATUS, paths } from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 import {
-  isMemberReady,
-  memberDisplayName,
-  nextMissingStep,
+  getTeamTargetSize,
+  isTeamPaid,
   planDesignationId,
 } from '../utils/teamUtils';
 
@@ -17,59 +16,69 @@ const TONES = {
   warning: 'bg-amber-50 text-amber-600',
 };
 
-/** Works out the signed-in member's next step from their readiness row. */
-function getStep(team, me, members) {
+/**
+ * Pay-First next step:
+ * - Invited (not yet joined): accept invite & verify same college.
+ * - Team Leader (unpaid): immediately complete consolidated team payment (with group discount) — no need to wait for teammates to accept!
+ * - Non-leader joined (unpaid): wait for Team Leader to complete the consolidated payment (teammate pays ₹0).
+ */
+function getStep(team, me, readiness) {
   const plan = team.plan;
   const designationId = planDesignationId(plan);
   const planId = team.planId ?? plan?._id;
+  const targetSize = getTeamTargetSize(team);
+  const discount =
+    readiness?.groupDiscountPercent ?? team.groupDiscountPercent ?? DEFAULT_GROUP_DISCOUNT_PERCENT;
+  const paid = isTeamPaid(team, readiness);
 
   if (me.status === MEMBER_STATUS.INVITED || !me.joined) {
     return {
       tone: 'warning',
       icon: Mail,
       title: 'Accept your invitation',
-      description: `Open the invite link we emailed to ${me.email} to join ${team.name}. Then you can confirm and pay for your seat.`,
+      description: `Open the invite link we emailed to ${me.email} to join ${team.name} and verify your college.`,
     };
   }
 
-  if (!me.paid) {
+  if (!paid) {
+    if (me.isLeader) {
+      return {
+        tone: 'brand',
+        icon: CreditCard,
+        title:
+          discount > 0
+            ? `Complete consolidated team payment (Extra ${discount}% OFF)`
+            : 'Complete consolidated team payment',
+        description: `Pay once upfront for all ${targetSize} seats. Your team activates immediately and teammates can join anytime to unlock their parallel task slots.`,
+        action:
+          designationId && planId
+            ? {
+                label: `Pay for ${targetSize} members`,
+                to: paths.enroll({ designationId, planId, teamId: team._id }),
+              }
+            : null,
+      };
+    }
+
+    const leaderName = team.leader?.name || 'your team leader';
     return {
-      tone: 'brand',
-      icon: CreditCard,
-      title: 'Complete your enrollment',
-      description: 'Confirm your team seat to finalize your onboarding with the team.',
-      action:
-        designationId && planId
-          ? {
-              label: 'Complete enrollment',
-              to: paths.enroll({ designationId, planId, teamId: team._id }),
-            }
-          : null,
+      tone: 'success',
+      icon: Hourglass,
+      title: "You're on the team — waiting for Team Leader payment",
+      description: `You don't need to pay separately. ${leaderName} will complete one consolidated payment for all ${targetSize} seats, and your tasks will unlock automatically.`,
     };
   }
-
-  const waiting = (members ?? []).filter(
-    (member) =>
-      member?.status !== MEMBER_STATUS.DECLINED &&
-      member?.status !== MEMBER_STATUS.REMOVED &&
-      !isMemberReady(member) &&
-      (member.memberId ?? member.email) !== (me.memberId ?? me.email),
-  );
 
   return {
     tone: 'success',
     icon: CheckCircle2,
-    title: "You're all set — waiting for teammates",
-    description:
-      waiting.length > 0
-        ? 'Your team starts as soon as everyone has joined and paid.'
-        : 'Everyone is ready. Your team will start shortly.',
-    waiting,
+    title: 'Your team is active',
+    description: 'Head to the shared task board to start working in parallel with your teammates.',
   };
 }
 
-/** "Your next step" for the signed-in member of a team that has not started yet (SN11). */
-export function NextStepCard({ team, me, members, isLoading = false, className }) {
+/** "Your next step" for the signed-in member of a team before activation (SN11). */
+export function NextStepCard({ team, me, readiness = null, isLoading = false, className }) {
   const headingId = useId();
 
   if (isLoading) {
@@ -92,7 +101,7 @@ export function NextStepCard({ team, me, members, isLoading = false, className }
 
   if (!team || !me) return null;
 
-  const step = getStep(team, me, members);
+  const step = getStep(team, me, readiness);
   const Icon = step.icon;
 
   return (
@@ -101,6 +110,7 @@ export function NextStepCard({ team, me, members, isLoading = false, className }
       className={cn(
         'rounded-xl border border-slate-200 bg-white p-5 shadow-card sm:p-6',
         step.tone === 'success' && 'border-emerald-200',
+        step.tone === 'brand' && 'border-brand-200 bg-gradient-to-r from-brand-50/50 via-white to-emerald-50/40',
         className,
       )}
     >
@@ -121,22 +131,6 @@ export function NextStepCard({ team, me, members, isLoading = false, className }
               {step.title}
             </h2>
             <p className="mt-1 text-sm text-slate-600">{step.description}</p>
-            {step.waiting?.length ? (
-              <ul className="mt-3 space-y-1.5 text-sm" aria-label="Teammates still getting ready">
-                {step.waiting.map((member) => (
-                  <li
-                    key={member.memberId ?? member.email}
-                    className="flex items-start gap-2 text-slate-600"
-                  >
-                    <Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 break-words">
-                      <span className="font-medium text-slate-800">{memberDisplayName(member)}</span>{' '}
-                      needs to {nextMissingStep(member)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </div>
         </div>
         {step.action ? (

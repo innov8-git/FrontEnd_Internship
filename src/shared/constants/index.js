@@ -26,8 +26,10 @@ export const DEFAULT_DISCOUNT_SLABS = Object.freeze([
   { minScore: 0, maxScore: 7, discountPercent: 0 },
 ]);
 
+export const TEAM_MIN_MEMBERS = 2;
 export const TEAM_MAX_MEMBERS = 5; // including the leader
 export const TEAM_MAX_INVITES = TEAM_MAX_MEMBERS - 1;
+export const DEFAULT_GROUP_DISCOUNT_PERCENT = 10;
 export const INVITE_EXPIRY_DAYS = 7;
 
 export const SUBMISSION_RULES = Object.freeze({

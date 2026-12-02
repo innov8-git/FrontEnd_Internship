@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   DataTable,
@@ -14,13 +14,15 @@ import {
   Clock,
   MoreHorizontal,
   RefreshCw,
+  Star,
   Trash2,
   UserCheck,
   UserCog,
   UserPlus,
   Users,
 } from '@/shared/icons';
-import { PAGE_SIZE_OPTIONS, ROLES, USER_STATUS } from '@/shared/constants';
+import { PAGE_SIZE_OPTIONS, ROLES, TEAM_STATUS, USER_STATUS } from '@/shared/constants';
+import { getAdminTeams } from '@/services/adminService';
 import { queryKeys } from '@/services/queryKeys';
 import { useAuth, useDocumentTitle } from '@/shared/hooks';
 import { formatDate } from '@/shared/utils/helpers';
@@ -32,11 +34,11 @@ import { RoleChangeDialog } from '../components/RoleChangeDialog';
 import { UserStatusDialog } from '../components/UserStatusDialog';
 import { DeleteUserDialog } from '../components/DeleteUserDialog';
 import { ChangeTrainerDialog } from '../components/ChangeTrainerDialog';
-import { ROLE_OPTIONS, USER_STATUS_OPTIONS } from '../constants';
+import { OPTIONS_STALE_MS, ROLE_OPTIONS, USER_STATUS_OPTIONS } from '../constants';
 import { fetchAdminUsers } from '../hooks/useAdminUsers';
 import { useUrlFilters } from '../hooks/useUrlFilters';
 
-const FILTER_KEYS = ['role', 'status', 'trainerAssignment'];
+const FILTER_KEYS = ['role', 'status', 'trainerAssignment', 'teamId'];
 
 const TRAINER_ASSIGNMENT_OPTIONS = [
   { value: 'assigned', label: 'Assigned Trainer' },
@@ -82,9 +84,31 @@ export function UsersPage() {
   const queryClient = useQueryClient();
   const isFetching = useIsFetching({ queryKey: queryKeys.admin.users }) > 0;
 
+  const teamsQuery = useQuery({
+    queryKey: [...queryKeys.admin.teams, 'filter-options'],
+    queryFn: () => getAdminTeams({ limit: 100 }),
+    staleTime: OPTIONS_STALE_MS,
+  });
+
+  const groupFilterOptions = useMemo(() => {
+    const rawTeams = Array.isArray(teamsQuery.data?.items) ? teamsQuery.data.items : [];
+    const activeTeams = rawTeams
+      .filter((t) => t && t.status !== TEAM_STATUS.DISBANDED)
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    return [
+      { value: 'in_group', label: 'In any group' },
+      { value: 'individual', label: 'Individual (no group)' },
+      ...activeTeams.map((team) => ({
+        value: team._id,
+        label: team.college ? `${team.name} · ${team.college}` : team.name,
+      })),
+    ];
+  }, [teamsQuery.data]);
+
   const handleResetFilters = () => {
     clear();
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.users });
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.teams });
   };
 
   const filters = useMemo(
@@ -92,8 +116,9 @@ export function UsersPage() {
       role: values.role,
       status: values.status,
       trainerAssignment: values.trainerAssignment,
+      teamId: values.teamId,
     }),
-    [values.role, values.status, values.trainerAssignment],
+    [values.role, values.status, values.trainerAssignment, values.teamId],
   );
 
   const columns = useMemo(
@@ -124,6 +149,56 @@ export function UsersPage() {
         headerClassName: 'min-w-[130px]',
         className: 'min-w-[130px]',
         cell: (user) => <RoleBadges roles={user.roles ?? []} />,
+      },
+      {
+        key: 'group',
+        header: 'Group',
+        sortable: true,
+        headerClassName: 'min-w-[180px]',
+        className: 'min-w-[180px]',
+        cell: (user) => {
+          const isStudent = (user.roles ?? []).includes(ROLES.STUDENT);
+          const teams = Array.isArray(user.teams) ? user.teams : [];
+          if (!isStudent && teams.length === 0) {
+            return <span className="text-slate-400">—</span>;
+          }
+          if (teams.length === 0) {
+            return (
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                Individual
+              </span>
+            );
+          }
+          return (
+            <div className="flex flex-wrap gap-1.5">
+              {teams.map((team) => (
+                <button
+                  key={team._id}
+                  type="button"
+                  onClick={() => setValue('teamId', values.teamId === team._id ? '' : team._id)}
+                  title={`${team.name}${team.college ? ` (${team.college})` : ''} · Click to filter by this group`}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
+                    values.teamId === team._id
+                      ? 'border-brand-500 bg-brand-600 text-white'
+                      : 'border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/60 dark:text-brand-300 dark:hover:bg-brand-900/60',
+                  )}
+                >
+                  <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="max-w-[140px] truncate">{team.name}</span>
+                  {team.isLeader ? (
+                    <Star
+                      className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500"
+                      aria-label="Team Leader"
+                    />
+                  ) : team.status === 'INVITED' ? (
+                    <span className="text-[10px] opacity-80">(Invited)</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          );
+        },
       },
       {
         key: 'assignedTrainer',
@@ -266,14 +341,14 @@ export function UsersPage() {
         },
       },
     ],
-    [currentUserId],
+    [currentUserId, setValue, values.teamId],
   );
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Manage roles and account access. Every change is recorded in the audit log."
+        description="Manage roles, groups, and account access. Every change is recorded in the audit log."
       />
 
       <DataTable
@@ -281,11 +356,11 @@ export function UsersPage() {
         queryKey={queryKeys.admin.users}
         filters={filters}
         columns={columns}
-        searchPlaceholder="Search name or email…"
+        searchPlaceholder="Search name, email, or group…"
         pageSizeOptions={PAGE_SIZE_OPTIONS}
         caption="Users"
         toolbar={
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:mr-2">
+          <div className="flex flex-wrap items-center gap-2 sm:mr-2">
             <FilterSelect
               label="Filter by role"
               allLabel="All roles"
@@ -293,6 +368,14 @@ export function UsersPage() {
               onChange={(value) => setValue('role', value)}
               options={ROLE_OPTIONS}
               className="sm:w-32"
+            />
+            <FilterSelect
+              label="Filter by group"
+              allLabel="All groups"
+              value={values.teamId}
+              onChange={(value) => setValue('teamId', value)}
+              options={groupFilterOptions}
+              className="sm:w-48"
             />
             <FilterSelect
               label="Filter by status"

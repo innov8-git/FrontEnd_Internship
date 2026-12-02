@@ -5,8 +5,12 @@ import {
   createTeam,
   declineInvite,
   inviteMembers,
+  removeTeamMember,
   resendInvite,
+  transferLeadership,
   updateRepo,
+  updateTeamSize,
+  updateTeamTaskLimit,
 } from '@/services/teamService';
 import { queryKeys } from '@/services/queryKeys';
 
@@ -19,15 +23,15 @@ function useInvalidateTeams() {
 }
 
 /**
- * Creates the team, then sends the invites (if any). An invite failure does not undo the team:
- * the result carries `inviteError` so the screen can explain that invites can be sent later.
- * mutate({ name, planId, emails }) -> { team, invited: TeamMember[], inviteError }
+ * Creates the team (with targetSize & college), then sends optional invites.
+ * mutate({ name, planId, targetSize, college, emails }) -> { team, invited, inviteError }
  */
 export function useCreateTeam() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateTeams();
   return useMutation({
-    mutationFn: async ({ name, planId, emails = [] }) => {
-      const team = await createTeam({ name, planId });
+    mutationFn: async ({ name, planId, targetSize, college, emails = [] }) => {
+      const team = await createTeam({ name, planId, targetSize, college });
       if (!emails.length) return { team, invited: [], inviteError: null };
       try {
         const result = await inviteMembers(team._id, emails);
@@ -36,7 +40,10 @@ export function useCreateTeam() {
         return { team, invited: [], inviteError };
       }
     },
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+    },
   });
 }
 
@@ -67,6 +74,49 @@ export function useCancelInvite(teamId) {
   });
 }
 
+/** mutate(targetSize) -> Team (leader only, pre-payment) */
+export function useUpdateTeamSize(teamId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (targetSize) => updateTeamSize(teamId, targetSize),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all });
+    },
+  });
+}
+
+/** mutate(parallelTaskLimit) -> Team + unlockedTaskIds (leader only, active team) */
+export function useUpdateTeamTaskLimit(teamId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (parallelTaskLimit) => updateTeamTaskLimit(teamId, parallelTaskLimit),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all });
+    },
+  });
+}
+
+/** mutate(newLeaderUserId) -> Team */
+export function useTransferLeadership(teamId) {
+  const invalidate = useInvalidateTeams();
+  return useMutation({
+    mutationFn: (userId) => transferLeadership(teamId, userId),
+    onSuccess: invalidate,
+  });
+}
+
+/** mutate(memberId) -> 204 (leader only, pre-payment) */
+export function useRemoveTeamMember(teamId) {
+  const invalidate = useInvalidateTeams();
+  return useMutation({
+    mutationFn: (memberId) => removeTeamMember(teamId, memberId),
+    onSuccess: invalidate,
+  });
+}
+
 /** mutate(repoUrl) -> Team (leader only) */
 export function useUpdateRepo(teamId) {
   const queryClient = useQueryClient();
@@ -75,20 +125,21 @@ export function useUpdateRepo(teamId) {
     onSuccess: (team) => {
       if (team?._id) queryClient.setQueryData(queryKeys.teams.detail(teamId), team);
       queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
-      // Task screens show the team repository too.
       queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
     },
   });
 }
 
-/** mutate() -> Team */
+/** mutate({ college?, termsVersion? }) -> Team */
 export function useAcceptInvite(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => acceptInvite(token),
+    mutationFn: (payload = {}) => acceptInvite(token, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
     },
   });
 }

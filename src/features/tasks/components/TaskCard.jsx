@@ -1,18 +1,43 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Card, StatusBadge } from '@/shared/components/ui';
+import { Badge, Card, StatusBadge, toast } from '@/shared/components/ui';
 import { TASK_STATUS, paths } from '@/shared/constants';
-import { CheckCircle2, Clock, Hourglass, Lock, MessageSquare, UserCheck } from '@/shared/icons';
+import {
+  CheckCircle2,
+  Clock,
+  Hourglass,
+  Lock,
+  MessageSquare,
+  UserCheck,
+  Users,
+} from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
+import { getErrorMessage } from '@/shared/utils/errors';
 import { formatDate, pluralize } from '@/shared/utils/helpers';
-import { formatEffort, getMissingPrerequisites, taskLabel } from '../utils/taskActions';
+import { useAssignTask } from '../hooks/useAssignTask';
+import {
+  WORKABLE_TASK_STATUSES,
+  formatEffort,
+  getMemberActiveTask,
+  getMissingPrerequisites,
+  taskLabel,
+} from '../utils/taskActions';
 import { TaskActions } from './TaskActions';
 
 const TITLE_LINK_CLASSES =
   'rounded-sm text-slate-900 transition-colors duration-150 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2';
 
-/** "Complete 'X' first" — the first missing prerequisite links to that task. */
 function LockedReason({ progress }) {
+  if (progress?.unlockMode === 'TEAM_CONCURRENCY') {
+    const limit = Number(progress.teamConcurrencyLimit) || 1;
+    const cap = Number(progress.teamUnapprovedCap) || limit * 2;
+    const unapproved = Number(progress.unapprovedCount) || 0;
+    if (unapproved >= cap) {
+      return <span>Unlocks once a submitted task is approved by your trainer</span>;
+    }
+    return <span>Unlocks automatically as soon as an active team task is submitted</span>;
+  }
+
   const missing = getMissingPrerequisites(progress);
   if (!missing.length) {
     return <span>Unlocks when the earlier tasks are approved</span>;
@@ -71,12 +96,20 @@ function StatusNote({ progress }) {
 }
 
 /**
- * One task on the board or in the list (GP5): "Task 3", title, status, estimated hours,
- * review-required hint and the allowed actions. `variant="compact"` stacks everything for the
- * narrow board columns.
+ * One task on the board or in the list (GP5).
+ * For team boards: shows Assignee badge, optional Team Leader assign/reassign select,
+ * and enforces the 1-active-task-per-member Start guard.
  */
-export function TaskCard({ progress, variant = 'list', className }) {
+export function TaskCard({
+  progress,
+  variant = 'list',
+  teamContext = null,
+  allTasks = [],
+  currentUserId = null,
+  className,
+}) {
   const titleId = useId();
+  const assignTask = useAssignTask();
   if (!progress) return null;
 
   const task = progress.task ?? {};
@@ -84,6 +117,48 @@ export function TaskCard({ progress, variant = 'list', className }) {
   const isCompact = variant === 'compact';
   const effort = formatEffort(task.estimatedHours);
   const title = task.title || 'Untitled task';
+
+  const isTeamTask = Boolean(progress.teamId || teamContext);
+  const assignee = progress.assignedTo;
+  const assignedToMe = Boolean(currentUserId && assignee?._id === currentUserId);
+  const assignedToOther = Boolean(assignee?._id && currentUserId && assignee._id !== currentUserId);
+  const isLeader = Boolean(
+    currentUserId && teamContext?.leaderId && teamContext.leaderId === currentUserId,
+  );
+  const canLeaderAssign =
+    isTeamTask &&
+    isLeader &&
+    WORKABLE_TASK_STATUSES.includes(progress.status) &&
+    Array.isArray(teamContext?.members) &&
+    teamContext.members.length > 0;
+
+  // Check strict 1-active-task-per-member limit for Start button
+  let startDisabledReason = null;
+  if (isTeamTask && progress.status === TASK_STATUS.AVAILABLE && currentUserId) {
+    if (assignedToOther) {
+      startDisabledReason = `Assigned to ${assignee.name || 'another teammate'}.`;
+    } else {
+      const myActive = getMemberActiveTask(allTasks, currentUserId, progress._id);
+      if (myActive) {
+        startDisabledReason = `You already have an active task (${taskLabel(myActive.task?.sequence)}). Submit it before starting another.`;
+      }
+    }
+  }
+
+  const handleAssignChange = (event) => {
+    const nextAssignee = event.target.value || null;
+    assignTask.mutate(
+      { progressId: progress._id, assignedToId: nextAssignee },
+      {
+        onSuccess: () => {
+          toast.success(nextAssignee ? 'Task assigned' : 'Task unassigned');
+        },
+        onError: (err) => {
+          toast.error("Couldn't update assignment", { description: getErrorMessage(err) });
+        },
+      },
+    );
+  };
 
   const heading = (
     <h3
@@ -94,7 +169,9 @@ export function TaskCard({ progress, variant = 'list', className }) {
         isLocked ? 'text-slate-600' : 'text-slate-900',
       )}
     >
-      {isLocked ? title : (
+      {isLocked ? (
+        title
+      ) : (
         <Link to={paths.task(progress._id)} className={TITLE_LINK_CLASSES}>
           {title}
         </Link>
@@ -143,15 +220,63 @@ export function TaskCard({ progress, variant = 'list', className }) {
             <Badge variant="neutral" icon={UserCheck}>
               Trainer review
             </Badge>
+            {isTeamTask && !isLocked ? (
+              assignee?._id ? (
+                <Badge variant={assignedToMe ? 'brand' : 'neutral'} icon={Users}>
+                  {assignedToMe ? 'Assigned to you' : assignee.name || 'Assigned'}
+                </Badge>
+              ) : (
+                <Badge variant="neutral">Unassigned</Badge>
+              )
+            ) : null}
           </div>
           {heading}
           {details}
+
+          {canLeaderAssign ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label
+                htmlFor={`assign-${progress._id}`}
+                className="text-xs font-medium text-slate-500"
+              >
+                Assign to:
+              </label>
+              <select
+                id={`assign-${progress._id}`}
+                value={assignee?._id || ''}
+                disabled={assignTask.isPending}
+                onChange={handleAssignChange}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              >
+                <option value="">Unassigned (anyone free can claim)</option>
+                {teamContext.members.map((m) => {
+                  const busyTask = getMemberActiveTask(allTasks, m.userId, progress._id);
+                  const isCurrent = assignee?._id === m.userId;
+                  return (
+                    <option
+                      key={m.userId}
+                      value={m.userId}
+                      disabled={Boolean(busyTask) && !isCurrent}
+                    >
+                      {m.name}
+                      {m.userId === currentUserId ? ' (You)' : ''}
+                      {busyTask && !isCurrent
+                        ? ` — Busy (${taskLabel(busyTask.task?.sequence)})`
+                        : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          ) : null}
         </div>
+
         <TaskActions
           progress={progress}
           size="sm"
           showIcons={!isCompact}
           stretch={isCompact}
+          startDisabledReason={startDisabledReason}
           className={cn('shrink-0', isCompact && 'w-full')}
         />
       </div>

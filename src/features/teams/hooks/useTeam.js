@@ -47,7 +47,11 @@ export function useTeamInvite(token, { enabled = true, ...options } = {}) {
     queryKey: queryKeys.teams.invite(token),
     queryFn: () => getInvite(token),
     enabled: Boolean(token) && enabled,
-    retry: false,
+    retry: (failureCount, error) => {
+      const status = error?.status;
+      if (status && status >= 400 && status < 500) return false;
+      return failureCount < 2;
+    },
     ...options,
   });
 }

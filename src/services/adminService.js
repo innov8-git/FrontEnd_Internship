@@ -5,6 +5,7 @@ export const getAdminStats = () => api.get('/admin/stats');
 
 // Users and roles
 export const getUsers = (params = {}) => api.get('/admin/users', params);
+export const getAdminTeams = (params = {}) => api.get('/admin/teams', params);
 export const updateUserRoles = (id, roles) =>
   api.patch(`/admin/users/${encodeURIComponent(id)}/roles`, { roles });
 export const updateUserStatus = (id, status) =>

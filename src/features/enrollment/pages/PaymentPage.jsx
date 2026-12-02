@@ -1,51 +1,426 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useEnrollment } from '@/features/applications/hooks/useApplications';
-import { Button, EmptyState, PageLoader } from '@/shared/components/ui';
-import { ROUTES } from '@/shared/constants';
-import { LayoutDashboard, Receipt } from '@/shared/icons';
-import { useDocumentTitle } from '@/shared/hooks';
 import { InternshipDetailsModal } from '@/features/internships/components/InternshipDetailsModal';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  PageLoader,
+  toast,
+} from '@/shared/components/ui';
+import {
+  ACTIVE_ENROLLMENT_STATUSES,
+  ENROLLMENT_STATUS,
+  ENROLLMENT_TYPE,
+  PAYMENT_PROVIDER,
+  PAYMENT_STATUS,
+  ROUTES,
+  USE_MOCKS,
+  paths,
+} from '@/shared/constants';
+import { useAuth, useDebounce, useDocumentTitle } from '@/shared/hooks';
+import { ArrowRight, CheckCircle2, LayoutDashboard, Loader2, Receipt, Tag } from '@/shared/icons';
+import { validateReferralCode } from '@/services/authService';
+import { getErrorMessage, getErrorStatus, isErrorCode } from '@/shared/utils/errors';
+import { EdgeStateBanner, EDGE_STATE } from '../components/EdgeStateBanner';
+import { ENROLLMENT_STEP, EnrollmentStepper } from '../components/EnrollmentStepper';
+import { GatewayCheckout } from '../components/GatewayCheckout';
+import { PaymentSummary } from '../components/PaymentSummary';
+import { PayPanel } from '../components/PayPanel';
+import { VerifyEmailNotice } from '../components/VerifyEmailNotice';
+import { useCreateOrder } from '../hooks/useCreateOrder';
+import { useTerms } from '../hooks/useTerms';
+import { planDesignationId } from '../utils/plans';
+
+const IS_TEST_MODE = USE_MOCKS || PAYMENT_PROVIDER === 'mock';
 
 /**
  * Review & Payment page for /payment/:enrollmentId.
- * Reuses the official InternshipDetailsModal at Step 3 (Review & Payment)
- * ensuring exact visual and transactional consistency across all entry points.
+ * - Individual enrollments: reuses InternshipDetailsModal at Step 3 (Review & Payment) for visual
+ *   and transactional consistency across all individual entry points.
+ * - Team / Group enrollments: renders the dedicated consolidated single-payer team checkout with
+ *   group discount breakdown, optional TPO reference code validation, and PayPanel/GatewayCheckout.
  */
 export function PaymentPage() {
   useDocumentTitle('Review and pay');
   const { enrollmentId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const { user, updateUser } = useAuth();
   const enrollmentQuery = useEnrollment(enrollmentId, { staleTime: 0 });
+  const latestTermsVersion = useTerms().data?.version ?? null;
+  const createOrder = useCreateOrder();
+  const [order, setOrder] = useState(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  const [referralCode, setReferralCode] = useState(() => {
+    const params = new URLSearchParams(location.search || '');
+    return (params.get('ref') || params.get('code') || '').trim().toUpperCase();
+  });
+  const [referralError, setReferralError] = useState(null);
+  const [verifiedTpo, setVerifiedTpo] = useState(null);
+  const [isCheckingReferral, setIsCheckingReferral] = useState(false);
+  const referralSeqRef = useRef(0);
+  const debouncedReferralCode = useDebounce(referralCode.trim().toUpperCase(), 400);
+
   const enrollment = enrollmentQuery.data ?? null;
+  const isTeamEnrollment = Boolean(
+    enrollment?.teamId ||
+      enrollment?.enrollmentType === ENROLLMENT_TYPE.TEAM ||
+      Number(enrollment?.priceSnapshot?.seatCount) > 1,
+  );
+
+  // Pre-populate referral code if already saved on enrollment snapshot or user profile (team checkout)
+  useEffect(() => {
+    if (!isTeamEnrollment) return;
+    const existingCode =
+      enrollment?.priceSnapshot?.referralCode || user?.referralCodeUsed || '';
+    if (existingCode && !referralCode) {
+      setReferralCode(String(existingCode).trim().toUpperCase());
+    }
+  }, [isTeamEnrollment, enrollment?.priceSnapshot?.referralCode, user?.referralCodeUsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live validate optional TPO reference code for team checkout
+  useEffect(() => {
+    if (!isTeamEnrollment) return;
+    const seq = ++referralSeqRef.current;
+
+    if (!debouncedReferralCode) {
+      setVerifiedTpo(null);
+      setReferralError(null);
+      setIsCheckingReferral(false);
+      return;
+    }
+
+    if (debouncedReferralCode.length < 4) {
+      setVerifiedTpo(null);
+      setIsCheckingReferral(false);
+      return;
+    }
+
+    setIsCheckingReferral(true);
+    setReferralError(null);
+
+    validateReferralCode(debouncedReferralCode)
+      .then((res) => {
+        if (referralSeqRef.current !== seq) return;
+        setVerifiedTpo(res || { referralCode: debouncedReferralCode });
+        setReferralError(null);
+      })
+      .catch((err) => {
+        if (referralSeqRef.current !== seq) return;
+        setVerifiedTpo(null);
+        setReferralError(
+          getErrorMessage(err) || 'Invalid or inactive TPO reference code.',
+        );
+      })
+      .finally(() => {
+        if (referralSeqRef.current === seq) {
+          setIsCheckingReferral(false);
+        }
+      });
+  }, [isTeamEnrollment, debouncedReferralCode]);
 
   if (enrollmentQuery.isLoading) {
     return <PageLoader label="Loading your payment details…" />;
   }
 
   if (enrollmentQuery.isError || !enrollment) {
+    const notFound = !enrollmentQuery.isError || getErrorStatus(enrollmentQuery.error) === 404;
     return (
       <div className="py-12">
-        <EmptyState
-          icon={Receipt}
-          title="We couldn't find this enrollment"
-          description="The link may be incomplete, or the enrollment belongs to another account."
-          action={
-            <Button onClick={() => navigate(ROUTES.DASHBOARD)} leftIcon={LayoutDashboard}>
-              Go to dashboard
-            </Button>
-          }
-        />
+        {notFound ? (
+          <EmptyState
+            icon={Receipt}
+            title="We couldn't find this enrollment"
+            description="The link may be incomplete, or the enrollment belongs to another account."
+            action={
+              <Button onClick={() => navigate(ROUTES.DASHBOARD)} leftIcon={LayoutDashboard}>
+                Go to dashboard
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState
+            error={enrollmentQuery.error}
+            title="We couldn't load your order"
+            onRetry={() => enrollmentQuery.refetch()}
+          />
+        )}
       </div>
     );
   }
 
+  // Individual enrollments use the unified InternshipDetailsModal at Step 3 (Review & Payment)
+  if (!isTeamEnrollment) {
+    return (
+      <InternshipDetailsModal
+        open={true}
+        onClose={() => navigate(ROUTES.DASHBOARD)}
+        enrollment={enrollment}
+        initialStep={3}
+      />
+    );
+  }
+
+  // Team / Group enrollments use the consolidated single-payer team checkout page
+  const isPaid = ACTIVE_ENROLLMENT_STATUSES.includes(enrollment.status);
+  const isPayable = enrollment.status === ENROLLMENT_STATUS.PENDING_PAYMENT;
+  const emailBlocked = user?.emailVerified === false;
+  const termsMissing =
+    !enrollment.termsAcceptedVersion ||
+    (latestTermsVersion !== null &&
+      Number(enrollment.termsAcceptedVersion) < Number(latestTermsVersion)) ||
+    isErrorCode(createOrder.error, 'TERMS_NOT_ACCEPTED');
+  const lastFailed = enrollment.paymentStatus === PAYMENT_STATUS.FAILED;
+  const lastPending = enrollment.paymentStatus === PAYMENT_STATUS.PENDING;
+  const inReview = isPayable && enrollment.paymentStatus === PAYMENT_STATUS.SUCCESS;
+  const referralBlocked = Boolean(referralCode.trim() && (referralError || isCheckingReferral));
+  const canPay =
+    isPayable && !emailBlocked && !termsMissing && !lastPending && !inReview && !referralBlocked;
+  const snapshot = enrollment.priceSnapshot ?? {};
+
+  const enrollLink = paths.enroll({
+    designationId: planDesignationId(enrollment.plan) ?? undefined,
+    planId: enrollment.planId,
+    teamId: enrollment.teamId ?? undefined,
+  });
+
+  let blockedReason = null;
+  if (inReview) blockedReason = "We've received your payment — no need to pay again.";
+  else if (lastPending) blockedReason = 'Paying again is paused while we confirm your last payment.';
+  else if (emailBlocked) blockedReason = 'Verify your email to unlock payment.';
+  else if (termsMissing) blockedReason = 'Accept the latest terms to unlock payment.';
+  else if (isCheckingReferral) blockedReason = 'Validating TPO reference code…';
+  else if (referralError) blockedReason = 'Fix or clear the TPO reference code to continue.';
+
+  const handlePay = () => {
+    if (!canPay) return;
+    const trimmedRefCode = referralCode.trim().toUpperCase();
+    if (order && !trimmedRefCode) {
+      setCheckoutOpen(true);
+      return;
+    }
+    createOrder.mutate(
+      {
+        enrollmentId: enrollment._id,
+        provider: 'hdfc',
+        ...(trimmedRefCode ? { referralCode: trimmedRefCode } : {}),
+      },
+      {
+        onSuccess: (createdOrder) => {
+          setOrder(createdOrder);
+          setCheckoutOpen(true);
+        },
+        onError: (error) => {
+          if (isErrorCode(error, 'EMAIL_NOT_VERIFIED')) {
+            updateUser({ emailVerified: false });
+            return;
+          }
+          if (isErrorCode(error, 'TERMS_NOT_ACCEPTED')) {
+            enrollmentQuery.refetch();
+            return;
+          }
+          if (getErrorStatus(error) === 409) enrollmentQuery.refetch();
+          toast.error("We couldn't start the payment", { description: getErrorMessage(error) });
+        },
+      },
+    );
+  };
+
+  const handleCheckoutClose = () => {
+    setCheckoutOpen(false);
+    toast.info('Payment not completed', {
+      description: "You haven't been charged. You can pay whenever you're ready.",
+    });
+  };
+
+  let sidePanel;
+  if (isPaid) {
+    sidePanel = (
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
+        <p className="text-sm font-medium text-emerald-900">Nothing left to pay</p>
+        <p className="mt-1 text-sm text-emerald-800">
+          Your team internship is active. Pick up your schedule and tasks from the dashboard.
+        </p>
+        <Button
+          as={Link}
+          to={ROUTES.DASHBOARD}
+          fullWidth
+          className="mt-4"
+          rightIcon={ArrowRight}
+        >
+          Go to dashboard
+        </Button>
+      </div>
+    );
+  } else if (!isPayable) {
+    sidePanel = (
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+        <p className="text-sm text-slate-600">This enrollment can&apos;t be paid any more.</p>
+        <Button
+          as={Link}
+          to={ROUTES.DASHBOARD}
+          variant="outline"
+          fullWidth
+          className="mt-4"
+          leftIcon={LayoutDashboard}
+        >
+          Go to dashboard
+        </Button>
+      </div>
+    );
+  } else {
+    sidePanel = (
+      <PayPanel
+        amount={snapshot.payableAmount}
+        currency={snapshot.currency}
+        isRetry={lastFailed}
+        canPay={canPay}
+        blockedReason={blockedReason}
+        loading={createOrder.isPending}
+        onPay={handlePay}
+        isTestMode={IS_TEST_MODE}
+      />
+    );
+  }
+
   return (
-    <InternshipDetailsModal
-      open={true}
-      onClose={() => navigate(ROUTES.DASHBOARD)}
-      enrollment={enrollment}
-      initialStep={3}
-    />
+    <div className="space-y-6">
+      <EnrollmentStepper current={isPaid ? ENROLLMENT_STEP.LEARN : ENROLLMENT_STEP.PAYMENT} />
+      <PageHeader
+        eyebrow="Checkout"
+        title="Review and pay"
+        description="Check your consolidated team order, then pay securely. Your team unlocks as soon as the bank confirms the payment."
+        backTo={isPayable ? { label: 'Back to plan & terms', to: enrollLink } : undefined}
+      />
+
+      {isPaid ? (
+        <EdgeStateBanner
+          state={EDGE_STATE.ALREADY_PAID}
+          action={
+            <Button as={Link} to={ROUTES.DASHBOARD} size="sm" variant="outline">
+              Go to dashboard
+            </Button>
+          }
+        />
+      ) : null}
+
+      {!isPaid && !isPayable ? <EdgeStateBanner state={EDGE_STATE.NOT_PAYABLE} /> : null}
+
+      {isPayable && emailBlocked ? (
+        <VerifyEmailNotice email={user?.email}>
+          Payment is locked until you verify{' '}
+          <span className="break-all font-medium">{user?.email}</span>. Open the link in the email
+          we sent you, then come back to this page.
+        </VerifyEmailNotice>
+      ) : null}
+
+      {isPayable && termsMissing ? (
+        <EdgeStateBanner
+          state={EDGE_STATE.TERMS_NOT_ACCEPTED}
+          action={
+            <Button as={Link} to={enrollLink} size="sm" variant="outline">
+              Review the terms
+            </Button>
+          }
+        />
+      ) : null}
+
+      {isPayable && lastFailed ? <EdgeStateBanner state={EDGE_STATE.PAYMENT_FAILED} /> : null}
+
+      {inReview ? <EdgeStateBanner state={EDGE_STATE.PAYMENT_IN_REVIEW} /> : null}
+
+      {isPayable && lastPending ? (
+        <EdgeStateBanner
+          state={EDGE_STATE.PAYMENT_PENDING}
+          action={
+            <Button
+              as={Link}
+              to={paths.paymentStatus({ enrollmentId: enrollment._id })}
+              size="sm"
+              variant="outline"
+            >
+              Check payment status
+            </Button>
+          }
+        />
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+        <div className="min-w-0 space-y-6">
+          <PaymentSummary enrollment={enrollment} user={user} className="min-w-0" />
+
+          {isPayable ? (
+            <Card padding="none">
+              <CardHeader
+                icon={Tag}
+                title="TPO Reference Code (Optional)"
+                description="Have a Training & Placement Officer reference code from your college? Enter it before completing payment."
+              />
+              <CardBody className="space-y-2">
+                <Input
+                  id="payment-page-tpo-referral-code"
+                  data-testid="payment-page-referral-code-input"
+                  label="TPO Reference Code"
+                  placeholder="e.g. TPO-RS-7K4M9"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={32}
+                  leftIcon={Tag}
+                  value={referralCode}
+                  onChange={(e) => {
+                    setReferralCode(e.target.value.toUpperCase());
+                    setOrder(null);
+                    if (referralError) setReferralError(null);
+                  }}
+                  disabled={createOrder.isPending}
+                  error={referralError}
+                  hint={
+                    !referralError && !verifiedTpo
+                      ? 'Optional — links this enrollment to your college TPO.'
+                      : undefined
+                  }
+                />
+
+                {isCheckingReferral ? (
+                  <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    Verifying TPO reference code…
+                  </p>
+                ) : null}
+
+                {verifiedTpo && !referralError ? (
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Verified TPO code
+                    {verifiedTpo.name ? ` · ${verifiedTpo.name}` : ''}
+                    {verifiedTpo.college ? ` (${verifiedTpo.college})` : ''}
+                  </p>
+                ) : null}
+              </CardBody>
+            </Card>
+          ) : null}
+        </div>
+        <aside className="lg:sticky lg:top-6" aria-label="Payment">
+          {sidePanel}
+        </aside>
+      </div>
+
+      <GatewayCheckout
+        order={order}
+        enrollment={enrollment}
+        user={user}
+        open={checkoutOpen}
+        onClose={handleCheckoutClose}
+      />
+    </div>
   );
 }
 

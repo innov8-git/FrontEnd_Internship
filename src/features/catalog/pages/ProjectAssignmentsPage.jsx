@@ -18,6 +18,7 @@ import {
   Smartphone,
   User,
   UserCheck,
+  Users,
 } from '@/shared/icons';
 import { useDocumentTitle } from '@/shared/hooks';
 import { formatDate } from '@/shared/utils/helpers';
@@ -92,15 +93,28 @@ export default function ProjectAssignmentsPage() {
     () => [
       {
         key: 'student',
-        header: 'Student',
-        className: 'min-w-[14rem]',
+        header: 'Student / Team Leader',
+        className: 'min-w-[15rem]',
         cell: (row) => (
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold text-xs dark:bg-brand-950/60 dark:text-brand-300">
               {row.student?.name ? row.student.name.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
             </div>
-            <div>
-              <p className="font-semibold text-slate-900 dark:text-slate-100 leading-snug">{row.student?.name || '—'}</p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                  {row.student?.name || '—'}
+                </p>
+                {row.team?.name ? (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:border-brand-800 dark:bg-brand-950/60 dark:text-brand-300"
+                    title={`Group: ${row.team.name}${row.team.college ? ` (${row.team.college})` : ''}`}
+                  >
+                    <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    {row.team.name}
+                  </span>
+                ) : null}
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{row.student?.email || '—'}</p>
             </div>
           </div>
@@ -216,7 +230,7 @@ export default function ProjectAssignmentsPage() {
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div className="relative flex-1">
           <Input
-            placeholder="Search student by name, email, or project..."
+            placeholder="Search student by name, email, group, or project..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             leftIcon={Search}

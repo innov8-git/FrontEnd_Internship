@@ -93,10 +93,12 @@ export function EnrollPage() {
   const designationName =
     plans[0]?.designation?.name ?? planFromParam?.designation?.name ?? null;
 
-  // Team members enroll in the team's plan and pay the full price.
+  // Team members enroll via Team Leader's consolidated payment (with group discount).
   const teamContext = useTeamContext({ designationId, teamId: teamParam || undefined });
   const { team, teamId, teamPlanId } = teamContext;
   const isTeam = Boolean(teamId);
+  const isNonLeaderTeamMember =
+    Boolean(isTeam && team && user?._id && team.leaderId && team.leaderId !== user._id);
 
   const selectedPlan = planParam ? (plans.find((plan) => plan._id === planParam) ?? null) : null;
   const planId = teamPlanId ?? selectedPlan?._id ?? null;
@@ -143,12 +145,12 @@ export function EnrollPage() {
   const handleAcceptedChange = (checked) =>
     setAcceptedVersion(checked && terms ? terms.version : null);
 
-  // Quote (only when a new enrollment would be created)
+  // Quote (only when a new enrollment would be created; non-leader team members do not request quotes)
   const contextReady = teamContext.isSettled && !enrollmentsQuery.isLoading;
   const quoteState = useQuote({
     planId,
     teamId,
-    enabled: contextReady && !existing && !navigating,
+    enabled: contextReady && !existing && !navigating && !isNonLeaderTeamMember,
     initialQuote: location.state?.quote ?? null,
   });
   const quote = existing ? null : quoteState.quote;
@@ -299,7 +301,19 @@ export function EnrollPage() {
   }
 
   let continuePanel;
-  if (activeEnrollment) {
+  if (isNonLeaderTeamMember && !activeEnrollment) {
+    continuePanel = (
+      <Button
+        as={Link}
+        to={teamId ? paths.team(teamId) : ROUTES.DASHBOARD}
+        fullWidth
+        size="lg"
+        leftIcon={Users}
+      >
+        Open team page
+      </Button>
+    );
+  } else if (activeEnrollment) {
     continuePanel = (
       <Button as={Link} to={ROUTES.DASHBOARD} fullWidth size="lg" leftIcon={LayoutDashboard}>
         Go to dashboard
@@ -400,13 +414,37 @@ export function EnrollPage() {
         />
       ) : null}
 
-      {isTeam && !activeEnrollment ? (
+      {isNonLeaderTeamMember && !activeEnrollment ? (
         <StatusBanner
           variant="info"
           icon={Users}
-          title={team ? `You're enrolling with team ${team.name}` : "You're enrolling as part of a team"}
+          title="Your Team Leader handles the consolidated payment"
+          action={
+            teamId ? (
+              <Button as={Link} to={paths.team(teamId)} size="sm" variant="outline">
+                Back to team
+              </Button>
+            ) : null
+          }
         >
-          Every member enrolls in the plan your team leader chose and pays the full plan price.
+          You don&apos;t need to pay separately for {team?.name || 'this team'}.{' '}
+          {team?.leader?.name || 'Your Team Leader'} pays once for all {team?.targetSize || ''} seats
+          with the group discount, and your access unlocks automatically.
+        </StatusBanner>
+      ) : null}
+
+      {isTeam && !isNonLeaderTeamMember && !activeEnrollment ? (
+        <StatusBanner
+          variant="success"
+          icon={Users}
+          title={
+            team
+              ? `Consolidated payment for team ${team.name} (${team.targetSize || 2} seats)`
+              : 'Consolidated team checkout'
+          }
+        >
+          As Team Leader, you make one upfront payment for all {team?.targetSize || ''} seats with the
+          group discount applied. Your teammates join with their email and pay ₹0.
         </StatusBanner>
       ) : null}
 

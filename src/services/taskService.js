@@ -6,6 +6,10 @@ export const getTaskContent = (progressId) =>
 
 export const startTask = (progressId) => api.post(`/tasks/${encodeURIComponent(progressId)}/start`);
 
+/** Team leader (or admin) assigns or unassigns an unlocked team task to a joined member. */
+export const assignTask = (progressId, assignedToId) =>
+  api.patch(`/tasks/${encodeURIComponent(progressId)}/assign`, { assignedToId });
+
 /**
  * Multipart submission: 1-5 screenshots (png/jpg/webp, 5 MB each), a description of at
  * least 50 characters and a https://github.com/ link.

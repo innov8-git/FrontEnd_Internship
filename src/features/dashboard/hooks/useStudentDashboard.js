@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveEnrollment } from '@/features/applications/hooks/useApplications';
+import { useAuth } from '@/shared/hooks';
 import { useEnrollmentSchedule } from '@/features/schedule/hooks/useSchedule';
 import {
   countCompletedDays,
@@ -34,6 +35,7 @@ const UPCOMING_DAYS = 3;
  * refetch, setActiveEnrollmentId) plus the per-card queries and derived values.
  */
 export function useStudentDashboard() {
+  const { user } = useAuth();
   const active = useActiveEnrollment();
   const { enrollment, enrollments, isLoading, isError } = active;
   const enrollmentId = enrollment?._id;
@@ -83,7 +85,7 @@ export function useStudentDashboard() {
   const derived = useMemo(() => {
     const days = Array.isArray(scheduleDays) ? scheduleDays : [];
     return {
-      nextTask: pickNextTask(tasks ?? []),
+      nextTask: pickNextTask(tasks ?? [], user?._id),
       awaitingReview: getAwaitingReview(tasks ?? []),
       taskProgress: getTaskProgress(tasks, enrollment),
       certificate: enrollmentId ? findCertificateFor(certificates ?? [], enrollmentId) : null,
@@ -102,6 +104,7 @@ export function useStudentDashboard() {
     enrollment,
     enrollmentId,
     teamId,
+    user?._id,
     scheduleQuery.data?.totalDays,
   ]);
 

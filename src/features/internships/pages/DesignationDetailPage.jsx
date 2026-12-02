@@ -31,6 +31,7 @@ import { JoinTeamButton, StartAssessmentButton } from '../components/StartAssess
 import { useDesignation } from '../hooks/useDesignation';
 import { useDomains } from '../hooks/useDomains';
 import { usePlans } from '../hooks/usePlans';
+import { useGroupPricing } from '@/features/teams/hooks/useGroupPricing';
 import { formatDurationOptions, formatList } from '../utils/catalogFormat';
 import { getDesignationVisual } from '../utils/designationVisuals';
 
@@ -119,6 +120,7 @@ export function DesignationDetailPage() {
   const plansQuery = usePlans({ designationId }, { enabled: Boolean(designationId) });
   const domainsQuery = useDomains({ enabled: Boolean(designationId) });
   const [preview, setPreview] = useState({ open: false, plan: null });
+  const { groupDiscountPercent, minTeamSize, maxTeamSize } = useGroupPricing();
 
   const isNotFound = designationQuery.isError && getErrorStatus(designationQuery.error) === 404;
   let documentTitle = 'Internship';
@@ -267,12 +269,18 @@ export function DesignationDetailPage() {
                 />
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-brand-100 bg-gradient-to-r from-brand-50/80 to-sky-50/60 px-3.5 py-2.5 text-xs text-brand-950 dark:border-brand-900/60 dark:from-brand-950/40 dark:to-slate-900/40 dark:text-brand-200">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-xs">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50/90 to-brand-50/70 px-3.5 py-2.5 text-xs text-emerald-950 dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-slate-900/40 dark:text-emerald-200">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
                   <Users className="h-3 w-3" aria-hidden="true" />
                 </span>
-                <span className="font-semibold text-brand-900 dark:text-brand-100">Enrolling with friends or classmates?</span>
-                <span className="text-brand-700 dark:text-brand-300">Form a team of up to 4 to collaborate on a shared schedule, tasks, and GitHub repository.</span>
+                <span className="font-semibold text-emerald-900 dark:text-emerald-100">
+                  {groupDiscountPercent > 0
+                    ? `Enrolling with classmates? Get Extra ${groupDiscountPercent}% OFF in a Group!`
+                    : 'Enrolling with friends or classmates?'}
+                </span>
+                <span className="text-emerald-800 dark:text-emerald-300">
+                  Form a team of {minTeamSize}–{maxTeamSize} from the same college — single payment by Team Lead, shared repo, and parallel tasks.
+                </span>
               </div>
             </div>
             <span
@@ -299,7 +307,9 @@ export function DesignationDetailPage() {
               Plans and pricing
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              These are base platform prices. Any applicable platform discounts are calculated when you choose a plan. Teams pay the base price.
+              {groupDiscountPercent > 0
+                ? `These are base platform prices. Register as a group of ${minTeamSize}–${maxTeamSize} from the same college for an extra ${groupDiscountPercent}% off (paid once by the Team Leader).`
+                : 'These are base platform prices. Any applicable platform discounts are calculated when you choose a plan.'}
             </p>
           </div>
           {plansContent}

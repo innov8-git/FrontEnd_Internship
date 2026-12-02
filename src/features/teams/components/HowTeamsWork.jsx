@@ -1,31 +1,43 @@
 import { Card, CardBody, CardHeader } from '@/shared/components/ui';
 import { Lightbulb } from '@/shared/icons';
-import { INVITE_EXPIRY_DAYS, TEAM_MAX_MEMBERS } from '@/shared/constants';
+import {
+  DEFAULT_GROUP_DISCOUNT_PERCENT,
+  INVITE_EXPIRY_DAYS,
+  TEAM_MAX_MEMBERS,
+  TEAM_MIN_MEMBERS,
+} from '@/shared/constants';
 import { cn } from '@/shared/utils/cn';
 
-const STEPS = [
-  {
-    title: 'Create the team',
-    text: `Pick the plan and invite up to ${TEAM_MAX_MEMBERS - 1} classmates. Invites expire after ${INVITE_EXPIRY_DAYS} days.`,
-  },
-  {
-    title: 'Everyone gets ready',
-    text: 'Each member accepts the invite and completes the short domain assessment.',
-  },
-  {
-    title: 'Build together',
-    text: 'When everyone is ready the team starts: one shared schedule, task board and GitHub repository.',
-  },
-];
+/** Side panel on the create-team page explaining the Pay-First + Group Discount + Parallel Tasks flow. */
+export function HowTeamsWork({
+  groupDiscountPercent = DEFAULT_GROUP_DISCOUNT_PERCENT,
+  className,
+}) {
+  const discount = Number(groupDiscountPercent) || 0;
+  const steps = [
+    {
+      title: 'Create your group & pick team size',
+      text: `Choose ${TEAM_MIN_MEMBERS}–${TEAM_MAX_MEMBERS} members (including you) from the same college, pick the internship plan, and optionally invite teammates now or later.`,
+    },
+    {
+      title: 'Team Leader pays once with group discount',
+      text:
+        discount > 0
+          ? `Only the Team Leader makes a single consolidated payment upfront and saves an extra ${discount}% off individual plan prices. Teammates pay ₹0.`
+          : 'Only the Team Leader makes a single consolidated payment upfront for all seats. Teammates pay ₹0.',
+    },
+    {
+      title: 'Classmates join & unlock parallel tasks',
+      text: `Invites stay valid for ${INVITE_EXPIRY_DAYS} days (you can replace unfilled seats anytime). Each classmate who joins unlocks another open task slot so everyone works in parallel — 1 active task per member.`,
+    },
+  ];
 
-/** Side panel on the create-team page explaining the team flow. */
-export function HowTeamsWork({ className }) {
   return (
     <Card padding="none" className={cn('bg-white', className)}>
-      <CardHeader icon={Lightbulb} title="How teams work" />
+      <CardHeader icon={Lightbulb} title="How group projects work" />
       <CardBody>
         <ol className="space-y-4">
-          {STEPS.map((step, index) => (
+          {steps.map((step, index) => (
             <li key={step.title} className="flex gap-3">
               <span
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white"
