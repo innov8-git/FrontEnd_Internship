@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button, Card, CardBody, CardHeader, toast } from '@/shared/components/ui';
 import { Send, UserPlus } from '@/shared/icons';
-import { INVITE_EXPIRY_DAYS } from '@/shared/constants';
+import { INVITE_EXPIRY_DAYS, TEAM_MAX_MEMBERS } from '@/shared/constants';
 import { getErrorMessage, getFieldErrors } from '@/shared/utils/errors';
 import { pluralize } from '@/shared/utils/helpers';
 import { useInviteMembers } from '../hooks/useTeamMutations';
@@ -9,18 +9,25 @@ import { blockedInviteEmails, seatsLeft } from '../utils/teamUtils';
 import { EmailChipsInput } from './EmailChipsInput';
 
 /**
- * Leader-only panel to invite more teammates while the team is forming (SN11).
- * The list is capped at the seats still free (TEAM_MAX_MEMBERS includes the leader).
- * `members` = Team.members (to block people already invited or on the team).
+ * Leader-only panel to invite teammates for unfilled seats (both before payment AND after payment
+ * for any remaining paid seats).
  */
-export function InvitePanel({ teamId, members, ownEmail, className }) {
+export function InvitePanel({
+  teamId,
+  members,
+  targetSize = TEAM_MAX_MEMBERS,
+  college = '',
+  isPaid = false,
+  ownEmail,
+  className,
+}) {
   const invite = useInviteMembers(teamId);
   const [emails, setEmails] = useState([]);
   const [draft, setDraft] = useState('');
   const [formError, setFormError] = useState(null);
   const inputRef = useRef(null);
 
-  const remaining = seatsLeft(members);
+  const remaining = seatsLeft(members, targetSize);
   const blocked = useMemo(() => blockedInviteEmails(members), [members]);
 
   const handleEmailsChange = (next) => {
@@ -31,7 +38,6 @@ export function InvitePanel({ teamId, members, ownEmail, className }) {
   const handleSubmit = (event) => {
     event.preventDefault();
     if (invite.isPending) return;
-    // Text that could not become a chip already shows its message: let the person fix it.
     if (draft.trim()) {
       inputRef.current?.focus();
       return;
@@ -47,7 +53,9 @@ export function InvitePanel({ teamId, members, ownEmail, className }) {
       onSuccess: (result) => {
         const count = result?.items?.length || sent.length;
         toast.success(count === 1 ? 'Invite sent' : `${count} invites sent`, {
-          description: `Invites are valid for ${INVITE_EXPIRY_DAYS} days.`,
+          description: isPaid
+            ? `Invites are valid for ${INVITE_EXPIRY_DAYS} days. Teammates join and start immediately.`
+            : `Invites are valid for ${INVITE_EXPIRY_DAYS} days.`,
         });
         setEmails([]);
       },
@@ -58,18 +66,20 @@ export function InvitePanel({ teamId, members, ownEmail, className }) {
     });
   };
 
+  const seatWord = isPaid ? 'paid' : '';
+
   return (
     <Card padding="none" className={className}>
       <CardHeader
         icon={UserPlus}
         title="Invite teammates"
-        description={`Your team has room for ${pluralize(remaining, 'more person', 'more people')}. Invites expire after ${INVITE_EXPIRY_DAYS} days.`}
+        description={`Room for ${pluralize(remaining, `more ${seatWord} person`.replace(/\s+/g, ' '), `more ${seatWord} people`.replace(/\s+/g, ' '))}${college ? ` from ${college}` : ''}. Invites expire after ${INVITE_EXPIRY_DAYS} days.`}
       />
       <CardBody>
         <form noValidate onSubmit={handleSubmit} className="space-y-4" aria-label="Invite teammates">
           <EmailChipsInput
             ref={inputRef}
-            label="Email addresses"
+            label="Email addresses (personal emails allowed)"
             value={emails}
             onChange={handleEmailsChange}
             onDraftChange={setDraft}

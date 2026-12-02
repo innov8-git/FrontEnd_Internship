@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useEnrollment } from '@/features/applications/hooks/useApplications';
 import {
   Button,
+  Card,
+  CardBody,
+  CardHeader,
   EmptyState,
   ErrorState,
+  Input,
   PageHeader,
   SkeletonCard,
   toast,
@@ -18,8 +22,9 @@ import {
   USE_MOCKS,
   paths,
 } from '@/shared/constants';
-import { useAuth, useDocumentTitle } from '@/shared/hooks';
-import { ArrowRight, LayoutDashboard, Receipt } from '@/shared/icons';
+import { useAuth, useDebounce, useDocumentTitle } from '@/shared/hooks';
+import { ArrowRight, CheckCircle2, LayoutDashboard, Loader2, Receipt, Tag } from '@/shared/icons';
+import { validateReferralCode } from '@/services/authService';
 import { getErrorMessage, getErrorStatus, isErrorCode } from '@/shared/utils/errors';
 import { EdgeStateBanner, EDGE_STATE } from '../components/EdgeStateBanner';
 import { ENROLLMENT_STEP, EnrollmentStepper } from '../components/EnrollmentStepper';
@@ -51,6 +56,7 @@ function PaymentSkeleton() {
 export function PaymentPage() {
   useDocumentTitle('Review and pay');
   const { enrollmentId } = useParams();
+  const location = useLocation();
   const { user, updateUser } = useAuth();
   const enrollmentQuery = useEnrollment(enrollmentId, { staleTime: 0 });
   const latestTermsVersion = useTerms().data?.version ?? null;
@@ -58,7 +64,66 @@ export function PaymentPage() {
   const [order, setOrder] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
+  const [referralCode, setReferralCode] = useState(() => {
+    const params = new URLSearchParams(location.search || '');
+    return (params.get('ref') || params.get('code') || '').trim().toUpperCase();
+  });
+  const [referralError, setReferralError] = useState(null);
+  const [verifiedTpo, setVerifiedTpo] = useState(null);
+  const [isCheckingReferral, setIsCheckingReferral] = useState(false);
+  const referralSeqRef = useRef(0);
+  const debouncedReferralCode = useDebounce(referralCode.trim().toUpperCase(), 400);
+
   const enrollment = enrollmentQuery.data ?? null;
+
+  // Pre-populate referral code if already saved on enrollment snapshot or user profile
+  useEffect(() => {
+    const existingCode =
+      enrollment?.priceSnapshot?.referralCode || user?.referralCodeUsed || '';
+    if (existingCode && !referralCode) {
+      setReferralCode(String(existingCode).trim().toUpperCase());
+    }
+  }, [enrollment?.priceSnapshot?.referralCode, user?.referralCodeUsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live validate optional TPO reference code
+  useEffect(() => {
+    const seq = ++referralSeqRef.current;
+
+    if (!debouncedReferralCode) {
+      setVerifiedTpo(null);
+      setReferralError(null);
+      setIsCheckingReferral(false);
+      return;
+    }
+
+    if (debouncedReferralCode.length < 4) {
+      setVerifiedTpo(null);
+      setIsCheckingReferral(false);
+      return;
+    }
+
+    setIsCheckingReferral(true);
+    setReferralError(null);
+
+    validateReferralCode(debouncedReferralCode)
+      .then((res) => {
+        if (referralSeqRef.current !== seq) return;
+        setVerifiedTpo(res || { referralCode: debouncedReferralCode });
+        setReferralError(null);
+      })
+      .catch((err) => {
+        if (referralSeqRef.current !== seq) return;
+        setVerifiedTpo(null);
+        setReferralError(
+          getErrorMessage(err) || 'Invalid or inactive TPO reference code.',
+        );
+      })
+      .finally(() => {
+        if (referralSeqRef.current === seq) {
+          setIsCheckingReferral(false);
+        }
+      });
+  }, [debouncedReferralCode]);
 
   const header = (
     <PageHeader
@@ -119,7 +184,9 @@ export function PaymentPage() {
   const lastPending = enrollment.paymentStatus === PAYMENT_STATUS.PENDING;
   // Paid but not activated yet (e.g. held for a review): never ask for a second payment.
   const inReview = isPayable && enrollment.paymentStatus === PAYMENT_STATUS.SUCCESS;
-  const canPay = isPayable && !emailBlocked && !termsMissing && !lastPending && !inReview;
+  const referralBlocked = Boolean(referralCode.trim() && (referralError || isCheckingReferral));
+  const canPay =
+    isPayable && !emailBlocked && !termsMissing && !lastPending && !inReview && !referralBlocked;
   const snapshot = enrollment.priceSnapshot ?? {};
 
   const enrollLink = paths.enroll({
@@ -133,16 +200,23 @@ export function PaymentPage() {
   else if (lastPending) blockedReason = 'Paying again is paused while we confirm your last payment.';
   else if (emailBlocked) blockedReason = 'Verify your email to unlock payment.';
   else if (termsMissing) blockedReason = 'Accept the latest terms to unlock payment.';
+  else if (isCheckingReferral) blockedReason = 'Validating TPO reference code…';
+  else if (referralError) blockedReason = 'Fix or clear the TPO reference code to continue.';
 
   const handlePay = () => {
     if (!canPay) return;
-    if (order) {
+    const trimmedRefCode = referralCode.trim().toUpperCase();
+    if (order && !trimmedRefCode) {
       // Reopen the order created a moment ago (e.g. the student closed the checkout).
       setCheckoutOpen(true);
       return;
     }
     createOrder.mutate(
-      { enrollmentId: enrollment._id, provider: 'hdfc' },
+      {
+        enrollmentId: enrollment._id,
+        provider: 'hdfc',
+        ...(trimmedRefCode ? { referralCode: trimmedRefCode } : {}),
+      },
       {
         onSuccess: (createdOrder) => {
           setOrder(createdOrder);
@@ -286,7 +360,60 @@ export function PaymentPage() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <PaymentSummary enrollment={enrollment} user={user} className="min-w-0" />
+        <div className="min-w-0 space-y-6">
+          <PaymentSummary enrollment={enrollment} user={user} className="min-w-0" />
+
+          {isPayable ? (
+            <Card padding="none">
+              <CardHeader
+                icon={Tag}
+                title="TPO Reference Code (Optional)"
+                description="Have a Training & Placement Officer reference code from your college? Enter it before completing payment."
+              />
+              <CardBody className="space-y-2">
+                <Input
+                  id="payment-page-tpo-referral-code"
+                  data-testid="payment-page-referral-code-input"
+                  label="TPO Reference Code"
+                  placeholder="e.g. TPO-RS-7K4M9"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={32}
+                  leftIcon={Tag}
+                  value={referralCode}
+                  onChange={(e) => {
+                    setReferralCode(e.target.value.toUpperCase());
+                    setOrder(null);
+                    if (referralError) setReferralError(null);
+                  }}
+                  disabled={createOrder.isPending}
+                  error={referralError}
+                  hint={
+                    !referralError && !verifiedTpo
+                      ? 'Optional — links this enrollment to your college TPO.'
+                      : undefined
+                  }
+                />
+
+                {isCheckingReferral ? (
+                  <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    Verifying TPO reference code…
+                  </p>
+                ) : null}
+
+                {verifiedTpo && !referralError ? (
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Verified TPO code
+                    {verifiedTpo.name ? ` · ${verifiedTpo.name}` : ''}
+                    {verifiedTpo.college ? ` (${verifiedTpo.college})` : ''}
+                  </p>
+                ) : null}
+              </CardBody>
+            </Card>
+          ) : null}
+        </div>
         <aside className="lg:sticky lg:top-6" aria-label="Payment">
           {sidePanel}
         </aside>

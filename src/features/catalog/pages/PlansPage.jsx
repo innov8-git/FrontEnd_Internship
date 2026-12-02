@@ -5,6 +5,7 @@ import { PUBLISH_STATUS } from '@/shared/constants';
 import { useDocumentTitle } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { PlanDialog } from '../components/PlanDialog';
+import { GroupDiscountCard } from '../components/GroupDiscountCard';
 import { describePlan, PlansTable } from '../components/PlansTable';
 import { StatusChangeDialog } from '../components/StatusChangeDialog';
 import { useSetPlanStatus } from '../hooks/useEmployerInternships';
@@ -72,6 +73,8 @@ export default function PlansPage() {
           </Button>
         }
       />
+
+      <GroupDiscountCard />
 
       <PlansTable onCreate={openCreate} onEdit={openEdit} onChangeStatus={requestStatusChange} />
 

@@ -17,6 +17,12 @@ export const getPlans = (params = {}) => api.get('/internship-plans', { limit: 1
 export const getSchedulePreview = (planId) =>
   api.get(`/internship-plans/${encodeURIComponent(planId)}/schedule-preview`);
 
+/** Public group discount & team size bounds configured by Admin. */
+export const getGroupPricing = () => api.get('/group-pricing');
+
+/** Distinct standardized college names for autocomplete. */
+export const getColleges = (q = '') => api.get('/colleges', q ? { q } : {});
+
 // Partner Internships (Public & Admin Catalog)
 export const getPartnerInternships = (params = {}) => api.get('/internships', params);
 export const getPartnerInternshipQuote = (params = {}) => api.get('/internships/quote', params);

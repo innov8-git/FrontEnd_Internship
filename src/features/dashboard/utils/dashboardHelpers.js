@@ -78,9 +78,27 @@ const NEXT_TASK_PRIORITY = [
   TASK_STATUS.AVAILABLE,
 ];
 
-/** The task to work on next: first CHANGES_REQUESTED, else IN_PROGRESS, else AVAILABLE. */
-export function pickNextTask(tasks = []) {
+/**
+ * The task to work on next:
+ * - For team boards with `currentUserId`: prefers my assigned workable task, else first unassigned
+ *   AVAILABLE task, else earliest workable task.
+ */
+export function pickNextTask(tasks = [], currentUserId = null) {
   const sorted = sortTasks(tasks);
+
+  if (currentUserId && sorted.some((p) => Boolean(p?.teamId))) {
+    for (const status of NEXT_TASK_PRIORITY) {
+      const mine = sorted.find(
+        (progress) => progress.status === status && progress.assignedTo?._id === currentUserId,
+      );
+      if (mine) return mine;
+    }
+    const unassigned = sorted.find(
+      (progress) => progress.status === TASK_STATUS.AVAILABLE && !progress.assignedTo?._id,
+    );
+    if (unassigned) return unassigned;
+  }
+
   for (const status of NEXT_TASK_PRIORITY) {
     const match = sorted.find((progress) => progress.status === status);
     if (match) return match;

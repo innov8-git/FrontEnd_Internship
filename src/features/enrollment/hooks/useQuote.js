@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import { getQuote } from '@/services/applicationService';
 import { isPast } from '@/shared/utils/helpers';
 import { useIsExpired } from './useIsExpired';
@@ -39,58 +38,69 @@ export function useQuote({ planId, teamId = null, enabled = true, initialQuote =
       ? { key, quote: initialQuote, error: null }
       : { key: '', quote: null, error: null },
   );
+  const [isFetching, setIsFetching] = useState(false);
   const requestedKey = useRef(state.key);
   // A handed-over quote not used yet (e.g. the plan list was still loading on the first render).
   const handedOver = useRef(state.key ? null : initialQuote);
   const latestRequest = useRef(0);
-  const { mutateAsync, isPending, reset } = useMutation({ mutationFn: getQuote });
 
-  const run = useCallback(
-    async (nextPlanId, nextTeamId) => {
-      const requestKey = quoteKeyOf(nextPlanId, nextTeamId);
-      latestRequest.current += 1;
-      const requestId = latestRequest.current;
-      requestedKey.current = requestKey;
-      try {
-        const nextQuote = await mutateAsync({
-          planId: nextPlanId,
-          teamId: nextTeamId || undefined,
-        });
-        if (requestId === latestRequest.current) {
+  const run = useCallback(async (nextPlanId, nextTeamId) => {
+    const requestKey = quoteKeyOf(nextPlanId, nextTeamId);
+    latestRequest.current += 1;
+    const requestId = latestRequest.current;
+    requestedKey.current = requestKey;
+    setIsFetching(true);
+    try {
+      const nextQuote = await getQuote({
+        planId: nextPlanId,
+        teamId: nextTeamId || undefined,
+      });
+      if (requestId === latestRequest.current) {
+        if (nextQuote) {
           setState({ key: requestKey, quote: nextQuote, error: null });
+        } else {
+          setState({
+            key: requestKey,
+            quote: null,
+            error: new Error('Empty price quote returned from server.'),
+          });
         }
-        return nextQuote;
-      } catch (requestError) {
-        if (requestId === latestRequest.current) {
-          setState({ key: requestKey, quote: null, error: requestError });
-        }
-        return null;
+        setIsFetching(false);
       }
-    },
-    [mutateAsync],
-  );
+      return nextQuote;
+    } catch (requestError) {
+      if (requestId === latestRequest.current) {
+        setState({ key: requestKey, quote: null, error: requestError });
+        setIsFetching(false);
+      }
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!key) {
       if (requestedKey.current) {
         requestedKey.current = '';
         latestRequest.current += 1;
-        reset();
+        setIsFetching(false);
         setState({ key: '', quote: null, error: null });
       }
-      return;
+      return undefined;
     }
-    if (!enabled || requestedKey.current === key) return;
+    if (!enabled) return undefined;
+    if (requestedKey.current === key && (state.key === key || isFetching)) return undefined;
     if (isUsableQuote(handedOver.current, planId, teamId)) {
       const reused = handedOver.current;
       handedOver.current = null;
       requestedKey.current = key;
       latestRequest.current += 1;
+      setIsFetching(false);
       setState({ key, quote: reused, error: null });
-      return;
+      return undefined;
     }
     run(planId, teamId);
-  }, [key, enabled, planId, teamId, run, reset]);
+    return undefined;
+  }, [key, enabled, planId, teamId, state.key, isFetching, run]);
 
   const refresh = useCallback(
     () => (planId ? run(planId, teamId) : Promise.resolve(null)),
@@ -105,8 +115,8 @@ export function useQuote({ planId, teamId = null, enabled = true, initialQuote =
   return {
     quote,
     error,
-    isLoading: Boolean(key) && !quote && !error,
-    isFetching: Boolean(key) && isPending,
+    isLoading: Boolean(key) && enabled && !quote && !error,
+    isFetching: Boolean(key) && isFetching,
     isExpired: Boolean(quote) && expired,
     refresh,
   };

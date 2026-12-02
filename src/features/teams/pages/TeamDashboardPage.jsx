@@ -2,8 +2,11 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Badge,
   Button,
   Card,
+  CardBody,
+  CardHeader,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -11,12 +14,20 @@ import {
   SkeletonCard,
   StatusBadge,
   StatusBanner,
+  toast,
 } from '@/shared/components/ui';
-import { Lock, Users } from '@/shared/icons';
-import { ROUTES, TEAM_MAX_MEMBERS, TEAM_STATUS } from '@/shared/constants';
+import { Building2, Lock, SlidersHorizontal, Users } from '@/shared/icons';
+import {
+  DEFAULT_GROUP_DISCOUNT_PERCENT,
+  ROUTES,
+  TEAM_MAX_MEMBERS,
+  TEAM_MIN_MEMBERS,
+  TEAM_STATUS,
+} from '@/shared/constants';
 import { useAuth, useDocumentTitle } from '@/shared/hooks';
 import { queryKeys } from '@/services/queryKeys';
-import { getErrorStatus } from '@/shared/utils/errors';
+import { cn } from '@/shared/utils/cn';
+import { getErrorMessage, getErrorStatus } from '@/shared/utils/errors';
 import { formatDate } from '@/shared/utils/helpers';
 import { InvitePanel } from '../components/InvitePanel';
 import { MemberStatusTable } from '../components/MemberStatusTable';
@@ -24,11 +35,25 @@ import { NextStepCard } from '../components/NextStepCard';
 import { RepoUrlForm } from '../components/RepoUrlForm';
 import { TeamActiveBanner } from '../components/TeamActiveBanner';
 import { TeamPlanSummary } from '../components/TeamPlanSummary';
+import { TeamPricingNotice } from '../components/TeamPricingNotice';
 import { TeamProgressCard } from '../components/TeamProgressCard';
 import { useTeam, useTeamProgress, useTeamReadiness } from '../hooks/useTeam';
-import { findMyMember, isTeamLeader, isTeamOpen, seatsLeft } from '../utils/teamUtils';
+import { useUpdateTeamSize, useUpdateTeamTaskLimit } from '../hooks/useTeamMutations';
+import {
+  canManageTeamInvites,
+  findMyMember,
+  getTeamTargetSize,
+  isTeamLeader,
+  isTeamPaid,
+  seatsLeft,
+  seatsUsed,
+} from '../utils/teamUtils';
 
 const BREADCRUMB_ROOT = { label: 'Dashboard', to: ROUTES.DASHBOARD };
+const SIZE_OPTIONS = Array.from(
+  { length: TEAM_MAX_MEMBERS - TEAM_MIN_MEMBERS + 1 },
+  (_, idx) => TEAM_MIN_MEMBERS + idx,
+);
 
 function TeamDashboardSkeleton() {
   return (
@@ -51,7 +76,6 @@ function TeamDashboardSkeleton() {
   );
 }
 
-/** 403 (not a member), 404 and other load failures, each with one clear next step. */
 function TeamUnavailable({ error, onRetry }) {
   const status = getErrorStatus(error);
   const homeAction = (
@@ -94,7 +118,7 @@ function TeamUnavailable({ error, onRetry }) {
   );
 }
 
-function TeamFullNote() {
+function TeamFullNote({ targetSize, isPaid }) {
   return (
     <Card>
       <div className="flex items-start gap-3">
@@ -105,9 +129,11 @@ function TeamFullNote() {
           <Users className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-slate-900">Your team is full</h2>
+          <h2 className="text-base font-semibold text-slate-900">All {targetSize} seats allocated</h2>
           <p className="mt-1 text-sm text-slate-600">
-            All {TEAM_MAX_MEMBERS} seats are taken. Cancel a pending invite to free a seat.
+            {isPaid
+              ? 'All paid seats are taken or have pending invites. Cancel a pending invite to free a seat for another classmate.'
+              : 'All seats for your chosen team size are used. Increase team size below or cancel a pending invite.'}
           </p>
         </div>
       </div>
@@ -115,7 +141,123 @@ function TeamFullNote() {
   );
 }
 
-/** /team/:id — team dashboard: readiness, next step, invites, shared repo and progress (SN11). */
+function LeaderSizeControl({ teamId, targetSize, usedSeats, disabled = false }) {
+  const updateSize = useUpdateTeamSize(teamId);
+
+  const handleSelect = (nextSize) => {
+    if (nextSize === targetSize || updateSize.isPending || disabled) return;
+    updateSize.mutate(nextSize, {
+      onSuccess: () =>
+        toast.success('Team size updated', {
+          description: `Your team now has ${nextSize} seats (1 leader + ${nextSize - 1} teammates).`,
+        }),
+      onError: (err) =>
+        toast.error("Couldn't update team size", { description: getErrorMessage(err) }),
+    });
+  };
+
+  return (
+    <Card padding="none">
+      <CardHeader
+        icon={SlidersHorizontal}
+        title="Team size"
+        description="Adjust how many members (2–5) you are paying for before completing checkout."
+      />
+      <CardBody className="space-y-3">
+        <div className="grid grid-cols-4 gap-2">
+          {SIZE_OPTIONS.map((size) => {
+            const active = size === targetSize;
+            const tooSmall = size < usedSeats;
+            return (
+              <button
+                key={size}
+                type="button"
+                disabled={disabled || tooSmall || updateSize.isPending}
+                onClick={() => handleSelect(size)}
+                title={tooSmall ? `Cancel invites or remove members first (${usedSeats} seats used)` : undefined}
+                className={cn(
+                  'rounded-lg border px-2 py-2 text-sm font-semibold transition-colors',
+                  active
+                    ? 'border-brand-600 bg-brand-50 text-brand-800'
+                    : tooSmall
+                      ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+                )}
+              >
+                {size}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-slate-500">
+          {disabled
+            ? 'Size is paused while a payment session is active.'
+            : `Currently ${usedSeats} of ${targetSize} seats in use. Size locks permanently after payment.`}
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
+
+function LeaderParallelLimitControl({ teamId, joinedCount, parallelTaskLimit }) {
+  const updateLimit = useUpdateTeamTaskLimit(teamId);
+  const currentEffective = parallelTaskLimit ?? joinedCount;
+  const options = Array.from({ length: Math.max(1, joinedCount) }, (_, idx) => idx + 1);
+
+  const handleSelect = (value) => {
+    if (updateLimit.isPending) return;
+    const nextValue = value === joinedCount ? null : value;
+    if (nextValue === parallelTaskLimit) return;
+    updateLimit.mutate(nextValue, {
+      onSuccess: (res) =>
+        toast.success('Parallel task slots updated', {
+          description: `Your team can now work on up to ${res.effectiveParallelLimit} ${
+            res.effectiveParallelLimit === 1 ? 'task' : 'tasks'
+          } at once.`,
+        }),
+      onError: (err) =>
+        toast.error("Couldn't update parallel task limit", { description: getErrorMessage(err) }),
+    });
+  };
+
+  return (
+    <Card padding="none">
+      <CardHeader
+        icon={SlidersHorizontal}
+        title="Parallel open tasks"
+        description={`Defaults to ${joinedCount} (1 per joined member). Lower this only if you want teammates working on fewer tasks at once.`}
+      />
+      <CardBody className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {options.map((n) => {
+            const active = currentEffective === n;
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={updateLimit.isPending}
+                onClick={() => handleSelect(n)}
+                className={cn(
+                  'rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors',
+                  active
+                    ? 'border-brand-600 bg-brand-50 text-brand-800'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+                )}
+              >
+                {n === joinedCount ? `${n} (Auto)` : n}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-slate-500">
+          Each member can hold 1 active task at a time; submitting a task opens the next locked task automatically.
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** /team/:id — team dashboard: Pay-First checkout, college badge, invites (pre & post payment), leader controls & progress (SN11). */
 export function TeamDashboardPage() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -129,8 +271,6 @@ export function TeamDashboardPage() {
 
   useDocumentTitle(team?.name ? `${team.name} · Team` : 'Team');
 
-  // Readiness polls while the team forms: when it reports a new status, refresh the team itself
-  // (and enrollments, which unlock once the team is active).
   const readinessStatus = readinessQuery.data?.status;
   const teamStatus = team?.status;
   useEffect(() => {
@@ -149,13 +289,21 @@ export function TeamDashboardPage() {
 
   const isLeader = isTeamLeader(team, user);
   const isDisbanded = team.status === TEAM_STATUS.DISBANDED;
-  const canManage = isLeader && isTeamOpen(team);
+  const paid = isTeamPaid(team, readinessQuery.data);
+  const targetSize = getTeamTargetSize(team);
   const readinessMembers = readinessQuery.data?.members;
-  // Readiness is refreshed in the background, so prefer it for seats and blocked emails.
   const memberSource = readinessMembers ?? team.members ?? [];
-  const freeSeats = seatsLeft(memberSource);
+  const usedSeats = seatsUsed(memberSource);
+  const freeSeats = seatsLeft(memberSource, targetSize);
+  const joinedCount = memberSource.filter((m) => m.joined || m.status === 'JOINED').length || 1;
+  const canInvite = isLeader && canManageTeamInvites(team);
+  const canEditPrePayment = isLeader && !paid && !isDisbanded;
   const me = findMyMember(readinessMembers, user);
   const leaderName = team.leader?.name || 'your team leader';
+  const groupDiscountPercent =
+    readinessQuery.data?.groupDiscountPercent ??
+    team.groupDiscountPercent ??
+    DEFAULT_GROUP_DISCOUNT_PERCENT;
 
   return (
     <div className="space-y-6">
@@ -166,6 +314,14 @@ export function TeamDashboardPage() {
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <StatusBadge status={team.status} />
+            <Badge variant="neutral" icon={Users}>
+              {targetSize} seats
+            </Badge>
+            {team.college ? (
+              <Badge variant="neutral" icon={Building2}>
+                {team.college}
+              </Badge>
+            ) : null}
             <span>
               Led by <span className="font-medium text-slate-700">{leaderName}</span>
               {isLeader ? ' (you)' : ''}
@@ -190,8 +346,16 @@ export function TeamDashboardPage() {
         <NextStepCard
           team={team}
           me={me}
-          members={readinessMembers}
+          readiness={readinessQuery.data}
           isLoading={readinessQuery.isLoading}
+        />
+      ) : null}
+
+      {!paid && !isDisbanded && isLeader ? (
+        <TeamPricingNotice
+          plan={team.plan}
+          targetSize={targetSize}
+          groupDiscountPercent={groupDiscountPercent}
         />
       ) : null}
 
@@ -201,9 +365,13 @@ export function TeamDashboardPage() {
             teamId={team._id}
             members={readinessMembers}
             teamMembers={team.members}
+            targetSize={targetSize}
+            isPaid={paid}
             currentUserId={user?._id}
             currentUserEmail={user?.email}
-            canManage={canManage}
+            canManageInvites={canInvite}
+            canManageRoster={canEditPrePayment}
+            canTransferLeader={isLeader && !isDisbanded && !readinessQuery.data?.hasPendingPayment}
             isLoading={readinessQuery.isLoading}
             error={readinessQuery.isError ? readinessQuery.error : null}
             onRetry={() => readinessQuery.refetch()}
@@ -220,10 +388,34 @@ export function TeamDashboardPage() {
         </div>
 
         <div className="min-w-0 space-y-6">
-          {canManage && freeSeats > 0 ? (
-            <InvitePanel teamId={team._id} members={memberSource} ownEmail={user?.email} />
+          {canInvite && freeSeats > 0 ? (
+            <InvitePanel
+              teamId={team._id}
+              members={memberSource}
+              targetSize={targetSize}
+              college={team.college}
+              isPaid={paid}
+              ownEmail={user?.email}
+            />
           ) : null}
-          {canManage && freeSeats === 0 ? <TeamFullNote /> : null}
+          {canInvite && freeSeats === 0 ? (
+            <TeamFullNote targetSize={targetSize} isPaid={paid} />
+          ) : null}
+          {canEditPrePayment ? (
+            <LeaderSizeControl
+              teamId={team._id}
+              targetSize={targetSize}
+              usedSeats={usedSeats}
+              disabled={Boolean(readinessQuery.data?.hasPendingPayment || team.hasPendingPayment)}
+            />
+          ) : null}
+          {isLeader && isActive ? (
+            <LeaderParallelLimitControl
+              teamId={team._id}
+              joinedCount={joinedCount}
+              parallelTaskLimit={team.parallelTaskLimit}
+            />
+          ) : null}
           <RepoUrlForm team={team} canEdit={isLeader && !isDisbanded} />
         </div>
       </div>

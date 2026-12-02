@@ -9,9 +9,17 @@ import { getTaskActions, taskFullLabel } from '../utils/taskActions';
 /**
  * The allowed actions for one task (GP5, from utils/taskActions.js). "Start" calls
  * POST /tasks/:id/start and then opens the task; the others are links.
- * Locked tasks render nothing (the card explains what to complete first).
+ * On team boards, Start is disabled when the task is assigned to another teammate or when
+ * the signed-in member already has 1 active task.
  */
-export function TaskActions({ progress, size = 'sm', showIcons = true, stretch = false, className }) {
+export function TaskActions({
+  progress,
+  size = 'sm',
+  showIcons = true,
+  stretch = false,
+  startDisabledReason = null,
+  className,
+}) {
   const navigate = useNavigate();
   const startTask = useStartTask();
   const actions = getTaskActions(progress);
@@ -20,6 +28,7 @@ export function TaskActions({ progress, size = 'sm', showIcons = true, stretch =
   const fullLabel = taskFullLabel(progress);
 
   const handleStart = () => {
+    if (startDisabledReason) return;
     startTask.mutate(progress._id, {
       onSuccess: () => {
         toast.success('Task started', {
@@ -49,6 +58,8 @@ export function TaskActions({ progress, size = 'sm', showIcons = true, stretch =
               key={action.key}
               {...common}
               loading={startTask.isPending}
+              disabled={Boolean(startDisabledReason)}
+              title={startDisabledReason || undefined}
               onClick={handleStart}
             >
               {action.label}

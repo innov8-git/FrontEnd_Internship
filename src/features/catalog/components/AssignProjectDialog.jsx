@@ -15,6 +15,7 @@ import {
   Layers,
   Smartphone,
   User,
+  Users,
 } from '@/shared/icons';
 import { PUBLISH_STATUS } from '@/shared/constants';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -67,8 +68,11 @@ export function AssignProjectDialog({ open, onClose, assignment }) {
       { enrollmentId: assignment.enrollmentId, projectId: selectedProjectId },
       {
         onSuccess: (res) => {
+          const targetLabel = assignment.team?.name
+            ? `${assignment.student?.name} (Group: ${assignment.team.name})`
+            : assignment.student?.name;
           toast.success('Project Assigned Successfully', {
-            description: `${res.project?.title || 'Capstone project'} assigned to ${assignment.student?.name}.`,
+            description: `${res.project?.title || 'Capstone project'} assigned to ${targetLabel}.`,
           });
           onClose();
         },
@@ -83,8 +87,11 @@ export function AssignProjectDialog({ open, onClose, assignment }) {
     setActionError(null);
     unassignMutation.mutate(assignment.enrollmentId, {
       onSuccess: () => {
+        const targetLabel = assignment.team?.name
+          ? `${assignment.student?.name} (Group: ${assignment.team.name})`
+          : assignment.student?.name;
         toast.info('Project Unassigned', {
-          description: `Removed project assignment from ${assignment.student?.name}.`,
+          description: `Removed project assignment from ${targetLabel}.`,
         });
         onClose();
       },
@@ -113,7 +120,15 @@ export function AssignProjectDialog({ open, onClose, assignment }) {
                 {assignment.student?.name ? assignment.student.name.charAt(0).toUpperCase() : <User className="h-5 w-5" />}
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{assignment.student?.name}</h4>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{assignment.student?.name}</h4>
+                  {assignment.team?.name ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:border-brand-800 dark:bg-brand-950/60 dark:text-brand-300">
+                      <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {assignment.team.name}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{assignment.student?.email}</p>
               </div>
             </div>

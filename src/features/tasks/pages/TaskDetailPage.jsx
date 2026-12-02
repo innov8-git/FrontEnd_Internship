@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Badge,
   Button,
   EmptyState,
   ErrorState,
@@ -12,7 +13,7 @@ import {
   toast,
 } from '@/shared/components/ui';
 import { ROUTES, TASK_STATUS } from '@/shared/constants';
-import { useDocumentTitle } from '@/shared/hooks';
+import { useAuth, useDocumentTitle } from '@/shared/hooks';
 import {
   ArrowLeft,
   BookOpen,
@@ -23,6 +24,7 @@ import {
   Play,
   RotateCcw,
   Upload,
+  Users,
 } from '@/shared/icons';
 import { getErrorMessage, getErrorStatus, isErrorCode } from '@/shared/utils/errors';
 import { formatDate } from '@/shared/utils/helpers';
@@ -32,10 +34,17 @@ import { SubmissionHistory } from '../components/SubmissionHistory';
 import { TaskInstructions } from '../components/TaskInstructions';
 import { TaskMeta } from '../components/TaskMeta';
 import { TaskDetailSkeleton } from '../components/TaskStates';
+import { useAssignTask } from '../hooks/useAssignTask';
 import { useStartTask } from '../hooks/useStartTask';
 import { useSubmissions } from '../hooks/useSubmissions';
 import { useTaskContent } from '../hooks/useTaskContent';
-import { TASK_TABS, canSubmitStatus, isTeamEnrollment, taskLabel } from '../utils/taskActions';
+import {
+  TASK_TABS,
+  WORKABLE_TASK_STATUSES,
+  canSubmitStatus,
+  isTeamEnrollment,
+  taskLabel,
+} from '../utils/taskActions';
 
 function prefersReducedMotion() {
   try {
@@ -100,11 +109,13 @@ function ContentError({ error, onRetry }) {
  * show the missing prerequisites instead of the instructions.
  */
 function TaskDetailView({ progressId }) {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const contentQuery = useTaskContent(progressId);
   const content = contentQuery.data;
   const progress = content?.progress;
   const task = content?.task;
+  const team = content?.team;
   const status = progress?.status;
   const locked = Boolean(content?.locked) || status === TASK_STATUS.LOCKED;
 
@@ -113,9 +124,36 @@ function TaskDetailView({ progressId }) {
   const latestSubmission = submissions[0] ?? null;
 
   const startTask = useStartTask();
+  const assignTask = useAssignTask();
   const draftRef = useRef(null);
   const tabsRef = useRef(null);
   const [checked, setChecked] = useState({});
+
+  const isTeamTask = isTeamEnrollment(content?.enrollment) || Boolean(progress?.teamId);
+  const currentUserId = user?._id ?? null;
+  const assignee = progress?.assignedTo ?? null;
+  const assignedToMe = Boolean(currentUserId && assignee?._id === currentUserId);
+  const assignedToOther = Boolean(currentUserId && assignee?._id && assignee._id !== currentUserId);
+  const isLeader = Boolean(currentUserId && team?.leaderId && team.leaderId === currentUserId);
+  const canLeaderAssign =
+    isTeamTask &&
+    isLeader &&
+    WORKABLE_TASK_STATUSES.includes(status) &&
+    Array.isArray(team?.members) &&
+    team.members.length > 0;
+  const blockedFromSubmit = isTeamTask && assignedToOther && !isLeader;
+
+  const handleAssignChange = (event) => {
+    const nextAssignee = event.target.value || null;
+    assignTask.mutate(
+      { progressId, assignedToId: nextAssignee },
+      {
+        onSuccess: () => toast.success(nextAssignee ? 'Task assigned' : 'Task unassigned'),
+        onError: (err) =>
+          toast.error("Couldn't update assignment", { description: getErrorMessage(err) }),
+      },
+    );
+  };
 
   useDocumentTitle(task?.title ? `${taskLabel(task.sequence)}: ${task.title}` : 'Task');
 
@@ -227,6 +265,34 @@ function TaskDetailView({ progressId }) {
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <StatusBadge status={status} size="md" />
           <TaskMeta task={task} />
+          {isTeamTask && !locked ? (
+            assignee?._id ? (
+              <Badge variant={assignedToMe ? 'brand' : 'neutral'} icon={Users}>
+                {assignedToMe ? 'Assigned to you' : `Assigned to ${assignee.name || 'teammate'}`}
+              </Badge>
+            ) : (
+              <Badge variant="neutral">Unassigned</Badge>
+            )
+          ) : null}
+          {canLeaderAssign ? (
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+              <span>Assign:</span>
+              <select
+                value={assignee?._id || ''}
+                disabled={assignTask.isPending}
+                onChange={handleAssignChange}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:border-brand-500 focus:outline-none"
+              >
+                <option value="">Unassigned</option>
+                {team.members.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.name}
+                    {m.userId === currentUserId ? ' (You)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
       }
       actions={primaryAction}
@@ -285,7 +351,14 @@ function TaskDetailView({ progressId }) {
   }
 
   let submitContent = null;
-  if (status === TASK_STATUS.AVAILABLE) {
+  if (blockedFromSubmit) {
+    submitContent = (
+      <StatusBanner variant="info" title={`Assigned to ${assignee?.name || 'another teammate'}`}>
+        Only the assigned teammate or the Team Leader can start or submit this task. Ask your Team
+        Leader to reassign it if you need to take over.
+      </StatusBanner>
+    );
+  } else if (status === TASK_STATUS.AVAILABLE) {
     submitContent = (
       <EmptyState
         titleAs="h2"

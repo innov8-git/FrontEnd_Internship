@@ -1,12 +1,12 @@
-import { MEMBER_STATUS, TEAM_MAX_MEMBERS, TEAM_STATUS } from '@/shared/constants';
+import { MEMBER_STATUS, TEAM_MAX_MEMBERS, TEAM_MIN_MEMBERS, TEAM_STATUS } from '@/shared/constants';
 import { formatDuration, isPast } from '@/shared/utils/helpers';
 
 /** Pure helpers for the team screens (no JSX). */
 
-/** Members in these states hold one of the TEAM_MAX_MEMBERS seats. */
+/** Members in these states hold one of the team's seats. */
 export const SEAT_HOLDING_STATUSES = [MEMBER_STATUS.INVITED, MEMBER_STATUS.JOINED];
 
-/** Teams that can still change their line-up (invite, resend, cancel). */
+/** Teams that haven't paid/started yet (size can still be adjusted). */
 export const OPEN_TEAM_STATUSES = [TEAM_STATUS.FORMING, TEAM_STATUS.READY];
 
 export function sameEmail(a, b) {
@@ -14,16 +14,55 @@ export function sameEmail(a, b) {
   return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 }
 
+export function normalizeCollege(value) {
+  if (!value) return '';
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[.'"]+/g, '')
+    .replace(/[,\-&()/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function sameCollege(a, b) {
+  const na = normalizeCollege(a);
+  const nb = normalizeCollege(b);
+  return Boolean(na && nb && na === nb);
+}
+
+export function getTeamTargetSize(team) {
+  const raw = Number(team?.targetSize);
+  if (Number.isFinite(raw) && raw >= TEAM_MIN_MEMBERS) return raw;
+  return TEAM_MAX_MEMBERS;
+}
+
 export function seatsUsed(members = []) {
   return (members ?? []).filter((member) => SEAT_HOLDING_STATUSES.includes(member?.status)).length;
 }
 
-export function seatsLeft(members = []) {
-  return Math.max(0, TEAM_MAX_MEMBERS - seatsUsed(members));
+export function seatsLeft(members = [], targetSize = TEAM_MAX_MEMBERS) {
+  const cap = Number.isFinite(Number(targetSize)) && Number(targetSize) >= TEAM_MIN_MEMBERS
+    ? Number(targetSize)
+    : TEAM_MAX_MEMBERS;
+  return Math.max(0, cap - seatsUsed(members));
 }
 
 export function isTeamOpen(team) {
   return OPEN_TEAM_STATUSES.includes(team?.status);
+}
+
+/** Under Pay-First, leader can invite/resend/cancel invites both pre-payment and for unfilled paid seats post-payment. */
+export function canManageTeamInvites(team) {
+  if (!team || team.status === TEAM_STATUS.DISBANDED || team.isCompleted) return false;
+  return (
+    OPEN_TEAM_STATUSES.includes(team.status) ||
+    team.status === TEAM_STATUS.ACTIVE
+  );
+}
+
+export function isTeamPaid(team, readiness = null) {
+  return Boolean(readiness?.isPaid || team?.isPaid || team?.paidAt || team?.status === TEAM_STATUS.ACTIVE);
 }
 
 export function isTeamLeader(team, user) {
@@ -41,15 +80,19 @@ export function memberDisplayName(member) {
   return name || member?.email || 'Invited member';
 }
 
-/** Ready = joined and paid (readiness member shape). */
+/** Ready under Pay-First: joined and covered by leader payment. */
 export function isMemberReady(member) {
   return Boolean(member?.joined && member?.paid);
 }
 
 /** The step a readiness member still has to finish, in plain words (null when ready). */
 export function nextMissingStep(member) {
-  if (!member?.joined) return 'accept the invite';
-  if (!member?.paid) return 'pay for their seat';
+  if (!member?.joined) return 'accept the invite & confirm college';
+  if (!member?.paid) {
+    return member?.isLeader
+      ? 'complete the consolidated team payment'
+      : 'wait for team leader payment';
+  }
   return null;
 }
 

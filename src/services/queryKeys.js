@@ -15,6 +15,8 @@ export const queryKeys = {
     plans: (params = {}) => ['catalog', 'plans', params],
     domainProjects: (domainId) => ['catalog', 'domainProjects', domainId],
     schedulePreview: (planId) => ['catalog', 'schedule-preview', planId],
+    groupPricing: ['catalog', 'group-pricing'],
+    colleges: (q = '') => ['catalog', 'colleges', q],
   },
   assessment: {
     all: ['assessment'],
@@ -65,6 +67,7 @@ export const queryKeys = {
     projectAssignments: ['admin', 'project-assignments'],
     domainQuestions: (domainId, params = {}) => ['admin', 'domains', domainId, 'questions', params],
     plans: ['admin', 'plans'],
+    groupDiscount: ['admin', 'settings', 'group-discount'],
     assessments: ['admin', 'assessments'],
     assessment: (designationId) => ['admin', 'assessments', designationId],
     schedules: ['admin', 'schedules'],

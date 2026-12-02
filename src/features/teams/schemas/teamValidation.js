@@ -1,14 +1,16 @@
 import { z } from 'zod';
-import { TEAM_MAX_INVITES } from '@/shared/constants';
+import { TEAM_MAX_INVITES, TEAM_MAX_MEMBERS, TEAM_MIN_MEMBERS } from '@/shared/constants';
 import { isValidEmail, pluralize } from '@/shared/utils/helpers';
 
 /**
  * Team forms (SN10, SN11). Client-side checks give fast feedback only: the server re-validates
- * everything (name length, published plan, invite limits, duplicates, repository URL).
+ * everything (name length, size 2–5, same-college name, published plan, invite limits, duplicates, repo URL).
  */
 
 export const TEAM_NAME_MIN_LENGTH = 3;
 export const TEAM_NAME_MAX_LENGTH = 60;
+export const COLLEGE_MIN_LENGTH = 3;
+export const COLLEGE_MAX_LENGTH = 160;
 
 /** https://github.com/<owner>/<repo> with an optional trailing slash (".git" is part of the repo name). */
 export const GITHUB_REPO_URL_RE =
@@ -21,14 +23,37 @@ export const teamNameSchema = z
   .min(TEAM_NAME_MIN_LENGTH, `Use at least ${TEAM_NAME_MIN_LENGTH} characters.`)
   .max(TEAM_NAME_MAX_LENGTH, `Use ${TEAM_NAME_MAX_LENGTH} characters or fewer.`);
 
-export const teamFormSchema = z.object({
-  name: teamNameSchema,
-  planId: z.string().min(1, 'Choose a designation, domain and duration for your team.'),
-  // Each entry is checked as it is added (EmailChipsInput + getInviteEmailProblem).
-  emails: z
-    .array(z.string())
-    .max(TEAM_MAX_INVITES, `You can invite up to ${pluralize(TEAM_MAX_INVITES, 'teammate')}.`),
-});
+export const collegeNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter your college or university name.')
+  .min(COLLEGE_MIN_LENGTH, `Use at least ${COLLEGE_MIN_LENGTH} characters.`)
+  .max(COLLEGE_MAX_LENGTH, `Use ${COLLEGE_MAX_LENGTH} characters or fewer.`);
+
+export const teamFormSchema = z
+  .object({
+    name: teamNameSchema,
+    planId: z.string().min(1, 'Choose a designation, domain and duration for your team.'),
+    targetSize: z
+      .number({ invalid_type_error: 'Choose how many members are in your team.' })
+      .int()
+      .min(TEAM_MIN_MEMBERS, `A team needs at least ${TEAM_MIN_MEMBERS} members.`)
+      .max(TEAM_MAX_MEMBERS, `A team can have at most ${TEAM_MAX_MEMBERS} members (including you).`),
+    college: collegeNameSchema,
+    emails: z
+      .array(z.string())
+      .max(TEAM_MAX_INVITES, `You can invite up to ${pluralize(TEAM_MAX_INVITES, 'teammate')}.`),
+  })
+  .superRefine((values, ctx) => {
+    const maxInvites = Math.max(0, (values.targetSize || TEAM_MIN_MEMBERS) - 1);
+    if (values.emails.length > maxInvites) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['emails'],
+        message: `A team of ${values.targetSize} can invite at most ${pluralize(maxInvites, 'teammate')}.`,
+      });
+    }
+  });
 
 export const repoUrlSchema = z.object({
   repoUrl: z
@@ -76,11 +101,6 @@ export function splitEmailText(text) {
 
 /**
  * Why `email` (already normalised) cannot be added to the invite list, or null when it can.
- * Returns { code, message, keep } — `keep` says whether the text should stay in the input so the
- * person can fix it (bad format, list full) or be dropped (duplicate, own email, already on the team).
- *
- * options: current (emails already in the list), ownEmail (the leader's email),
- *          blocked ({ [email]: reason } for people already invited or joined), max (list size limit).
  */
 export function getInviteEmailProblem(
   email,
@@ -108,7 +128,7 @@ export function getInviteEmailProblem(
       keep: true,
       message:
         max > 0
-          ? `You can add up to ${pluralize(max, 'email')}. Remove one to add another.`
+          ? `You can add up to ${pluralize(max, 'email')} for this team size. Remove one or increase team size.`
           : 'Your team has no free seats left.',
     };
   }

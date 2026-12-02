@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Avatar,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -9,12 +10,15 @@ import {
   DescriptionList,
   EmptyState,
   ErrorState,
+  Input,
   PageHeader,
   SkeletonCard,
   StatusBanner,
   toast,
 } from '@/shared/components/ui';
 import {
+  Building2,
+  CheckCircle2,
   Clock,
   LinkIcon,
   LogIn,
@@ -24,14 +28,16 @@ import {
   UserX,
   Users,
 } from '@/shared/icons';
-import { MEMBER_STATUS, ROLES, ROUTES, TEAM_MAX_MEMBERS, paths } from '@/shared/constants';
+import { MEMBER_STATUS, ROLES, ROUTES, paths } from '@/shared/constants';
 import { useAuth, useDocumentTitle } from '@/shared/hooks';
+import { useTerms } from '@/features/enrollment/hooks/useTerms';
 import { getErrorMessage, getErrorStatus, isErrorCode } from '@/shared/utils/errors';
 import { formatDate, formatRelativeTime, isPast } from '@/shared/utils/helpers';
 import { TeamPlanSummary } from '../components/TeamPlanSummary';
+import { useColleges } from '../hooks/useGroupPricing';
 import { useTeamInvite } from '../hooks/useTeam';
 import { useAcceptInvite, useDeclineInvite } from '../hooks/useTeamMutations';
-import { sameEmail } from '../utils/teamUtils';
+import { getTeamTargetSize, normalizeCollege, sameCollege, sameEmail } from '../utils/teamUtils';
 
 const EYEBROW = 'Team invitation';
 
@@ -45,7 +51,6 @@ function InviteShell({ children }) {
   );
 }
 
-/** A finished / unusable invite: page title plus one designed empty state (as a solid card). */
 function InviteState(props) {
   return (
     <InviteShell>
@@ -61,21 +66,31 @@ const browseAction = (
   </Button>
 );
 
-/** /team/invite/:token — public: review a team invite, then accept or decline it (SN10, SD10). */
+/**
+ * /team/invite/:token — public: review a team invite, verify same college & terms, and accept/decline.
+ * Under Pay-First, teammates pay ₹0 — if leader already paid, joining activates enrollment & unlocks a task slot immediately.
+ */
 export function TeamInvitePage() {
   const { token } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { user, status: authStatus, isAuthenticated, hasRole, logout } = useAuth();
   const inviteQuery = useTeamInvite(token);
+  const termsQuery = useTerms();
+  const collegesQuery = useColleges();
+  const collegeListId = useId();
   const accept = useAcceptInvite(token);
   const decline = useDeclineInvite(token);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [collegeInput, setCollegeInput] = useState('');
+  const [collegeError, setCollegeError] = useState(null);
+  const [termsChecked, setTermsChecked] = useState(false);
 
   const invite = inviteQuery.data;
   const team = invite?.team ?? {};
+  const targetSize = getTeamTargetSize(team);
   useDocumentTitle(team.name ? `Join ${team.name}` : 'Team invitation');
 
   const currentPath = `${location.pathname}${location.search}`;
@@ -113,7 +128,14 @@ export function TeamInvitePage() {
 
   const leaderName = team.leader?.name || 'Your team leader';
   const teamName = team.name || 'the team';
+  const teamCollege = (team.college || '').trim();
+  const teamIsPaid = Boolean(team.isPaid || team.paidAt || team.status === 'ACTIVE');
   const emailMatches = isAuthenticated && sameEmail(user?.email, invite.email);
+  const userCollege = (user?.college || '').trim();
+  const hasProfileCollege = Boolean(userCollege);
+  const collegeMismatch =
+    Boolean(teamCollege) && hasProfileCollege && !sameCollege(userCollege, teamCollege);
+  const needsCollegeInput = Boolean(teamCollege) && !hasProfileCollege;
   const expired =
     Boolean(invite.expired) ||
     (invite.status === MEMBER_STATUS.INVITED && isPast(invite.expiresAt));
@@ -144,7 +166,7 @@ export function TeamInvitePage() {
         <InviteState
           icon={Users}
           title={`You're already on ${teamName}`}
-          description="You accepted this invite. Open your team page to see what to do next."
+          description="You accepted this invite. Open your team page or tasks to collaborate."
           action={
             <Button as={Link} to={paths.team(team._id)}>
               Open team
@@ -164,7 +186,11 @@ export function TeamInvitePage() {
               Switch account
             </Button>
           ) : (
-            <Button as={Link} to={paths.login(team._id ? paths.team(team._id) : undefined)} leftIcon={LogIn}>
+            <Button
+              as={Link}
+              to={paths.login(team._id ? paths.team(team._id) : undefined)}
+              leftIcon={LogIn}
+            >
               Log in
             </Button>
           )
@@ -200,11 +226,36 @@ export function TeamInvitePage() {
   }
 
   const handleAccept = () => {
-    accept.mutate(undefined, {
+    if (collegeMismatch) return;
+    if (needsCollegeInput) {
+      const cleaned = collegeInput.trim();
+      if (cleaned.length < 3) {
+        setCollegeError(`Enter your college name (this team is for ${teamCollege}).`);
+        return;
+      }
+      if (normalizeCollege(cleaned) !== normalizeCollege(teamCollege)) {
+        setCollegeError(
+          `This team is restricted to students from "${teamCollege}". All group members must belong to the same college.`,
+        );
+        return;
+      }
+    }
+    setCollegeError(null);
+
+    const payload = {
+      ...(needsCollegeInput ? { college: collegeInput.trim() } : {}),
+      ...(termsQuery.data?.version && termsChecked
+        ? { termsVersion: termsQuery.data.version }
+        : {}),
+    };
+
+    accept.mutate(payload, {
       onSuccess: (joinedTeam) => {
         const teamId = joinedTeam?._id ?? team._id;
         toast.success(`You joined ${joinedTeam?.name ?? teamName}`, {
-          description: 'Next, take the assessment and pay for your seat.',
+          description: teamIsPaid
+            ? 'Your seat is already paid by the Team Leader — your tasks are unlocked!'
+            : 'No individual payment needed — your Team Leader handles the consolidated payment.',
         });
         if (teamId) navigate(paths.team(teamId), { replace: true });
         else navigate(ROUTES.DASHBOARD, { replace: true });
@@ -214,6 +265,9 @@ export function TeamInvitePage() {
           toast.error('This invite has expired', { description: 'Ask your team leader to resend it.' });
           inviteQuery.refetch();
           return;
+        }
+        if (isErrorCode(error, 'COLLEGE_MISMATCH')) {
+          setCollegeError(getErrorMessage(error));
         }
         toast.error("Couldn't accept the invite", { description: getErrorMessage(error) });
       },
@@ -266,7 +320,11 @@ export function TeamInvitePage() {
       <div className="space-y-4">
         <StatusBanner
           variant="warning"
-          title={wrongRole ? 'Only student accounts can join a team' : 'This invite is for a different account'}
+          title={
+            wrongRole
+              ? 'Only student accounts can join a team'
+              : 'This invite is for a different account'
+          }
         >
           {wrongRole
             ? `You're signed in as ${user?.email}, which isn't a student account.`
@@ -279,25 +337,94 @@ export function TeamInvitePage() {
         </div>
       </div>
     );
+  } else if (collegeMismatch) {
+    actions = (
+      <div className="space-y-4">
+        <StatusBanner variant="danger" title="Different college — cannot join this team">
+          All members of <strong>{teamName}</strong> must belong to <strong>{teamCollege}</strong>.
+          Your profile is currently registered under <strong>{userCollege}</strong>.
+        </StatusBanner>
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            leftIcon={UserX}
+            onClick={() => setDeclineOpen(true)}
+            disabled={decline.isPending}
+          >
+            Decline invite
+          </Button>
+        </div>
+      </div>
+    );
   } else {
     actions = (
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          variant="outline"
-          leftIcon={UserX}
-          onClick={() => setDeclineOpen(true)}
-          disabled={accept.isPending}
-        >
-          Decline
-        </Button>
-        <Button
-          leftIcon={UserCheck}
-          onClick={handleAccept}
-          loading={accept.isPending}
-          disabled={decline.isPending}
-        >
-          Accept and join team
-        </Button>
+      <div className="space-y-4">
+        {needsCollegeInput ? (
+          <div>
+            <Input
+              label="Confirm your college / university"
+              required
+              leftIcon={Building2}
+              list={collegeListId}
+              placeholder={teamCollege}
+              value={collegeInput}
+              onChange={(e) => {
+                setCollegeInput(e.target.value);
+                if (collegeError) setCollegeError(null);
+              }}
+              hint={`Must match ${teamCollege}. This will also be saved to your profile.`}
+              error={collegeError}
+              disabled={accept.isPending}
+            />
+            <datalist id={collegeListId}>
+              {(collegesQuery.data ?? []).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+        ) : null}
+
+        {termsQuery.data ? (
+          <label className="flex items-start gap-2.5 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={termsChecked}
+              onChange={(e) => setTermsChecked(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            />
+            <span>
+              I accept the{' '}
+              <a
+                href={ROUTES.TERMS}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link font-medium"
+              >
+                Terms &amp; Conditions
+              </a>{' '}
+              (v{termsQuery.data.version}) for this internship.
+            </span>
+          </label>
+        ) : null}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            variant="outline"
+            leftIcon={UserX}
+            onClick={() => setDeclineOpen(true)}
+            disabled={accept.isPending}
+          >
+            Decline
+          </Button>
+          <Button
+            leftIcon={UserCheck}
+            onClick={handleAccept}
+            loading={accept.isPending}
+            disabled={decline.isPending || (Boolean(termsQuery.data) && !termsChecked)}
+          >
+            Accept and join team
+          </Button>
+        </div>
       </div>
     );
   }
@@ -307,17 +434,40 @@ export function TeamInvitePage() {
       <PageHeader
         eyebrow={EYEBROW}
         title={`Join ${teamName}`}
-        description={`${leaderName} invited you to do your internship together as a team.`}
+        description={`${leaderName} invited you to collaborate on a group internship project.`}
       />
+
+      <StatusBanner
+        variant="success"
+        icon={CheckCircle2}
+        title={
+          teamIsPaid
+            ? 'Your seat is already paid by the Team Leader!'
+            : 'No individual payment required from you'
+        }
+      >
+        {teamIsPaid
+          ? `${leaderName} has already completed the consolidated team payment. Accept this invite to unlock your shared schedule and parallel task slot right away.`
+          : `Only the Team Leader (${leaderName}) makes a single consolidated payment for the group.`}
+      </StatusBanner>
 
       <Card padding="none">
         <CardBody className="space-y-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={team.leader?.name || leaderName} size="lg" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Team leader</p>
-              <p className="truncate font-medium text-slate-900">{leaderName}</p>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar name={team.leader?.name || leaderName} size="lg" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Team leader
+                </p>
+                <p className="truncate font-medium text-slate-900">{leaderName}</p>
+              </div>
             </div>
+            {teamCollege ? (
+              <Badge variant="brand" icon={Building2}>
+                {teamCollege}
+              </Badge>
+            ) : null}
           </div>
 
           <TeamPlanSummary plan={team.plan} />
@@ -329,8 +479,13 @@ export function TeamInvitePage() {
                 label: 'Team size',
                 value:
                   typeof team.membersCount === 'number'
-                    ? `${team.membersCount} of ${TEAM_MAX_MEMBERS}`
-                    : `Up to ${TEAM_MAX_MEMBERS}`,
+                    ? `${team.membersCount} of ${targetSize} joined`
+                    : `${targetSize} members`,
+              },
+              teamCollege && {
+                label: 'Required college',
+                span: 2,
+                value: <span className="font-medium text-slate-900">{teamCollege}</span>,
               },
               invite.expiresAt && {
                 label: 'Invite expires',
@@ -341,54 +496,15 @@ export function TeamInvitePage() {
                   </time>
                 ),
               },
-            ]}
+            ].filter(Boolean)}
           />
-
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Team Onboarding Journey
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="flex items-start gap-2.5 rounded-lg border border-brand-200 bg-brand-50/80 p-2.5 text-xs text-brand-900 shadow-2xs">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
-                  1
-                </span>
-                <div>
-                  <p className="font-semibold text-brand-950">Accept Invite</p>
-                  <p className="mt-0.5 text-[11px] text-brand-700">Join the team</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-700">
-                  2
-                </span>
-                <div>
-                  <p className="font-semibold text-slate-900">Assessment</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">15-min domain quiz</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-700">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-700">
-                  3
-                </span>
-                <div>
-                  <p className="font-semibold text-slate-900">Build Together</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Shared repo & tasks</p>
-                </div>
-              </div>
-            </div>
-          </div>
         </CardBody>
         <div className="rounded-b-xl border-t border-slate-100 bg-slate-50/60 px-5 py-5">{actions}</div>
       </Card>
 
       <ConfirmDialog
         open={declineOpen}
-        onClose={() => {
-          if (!decline.isPending) setDeclineOpen(false);
-        }}
+        onClose={() => !decline.isPending && setDeclineOpen(false)}
         onConfirm={confirmDecline}
         title="Decline this invite?"
         message={`You won't join ${teamName}. If you change your mind later, ${leaderName} will need to invite you again.`}

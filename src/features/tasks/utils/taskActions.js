@@ -108,10 +108,53 @@ export function countByStatus(tasks = []) {
   return counts;
 }
 
-/** The task to work on next: first CHANGES_REQUESTED, else IN_PROGRESS, else AVAILABLE. */
-export function pickNextTask(tasks = []) {
+/** Statuses counting toward a team member's strict 1-active-task-at-a-time limit. */
+export const WORKABLE_TASK_STATUSES = [
+  TASK_STATUS.AVAILABLE,
+  TASK_STATUS.IN_PROGRESS,
+  TASK_STATUS.CHANGES_REQUESTED,
+];
+
+/** Returns the active workable task currently assigned to `userId` on a team board, or null. */
+export function getMemberActiveTask(tasks = [], userId = null, excludeProgressId = null) {
+  if (!userId) return null;
+  return (
+    tasks.find(
+      (task) =>
+        task &&
+        task._id !== excludeProgressId &&
+        task.assignedTo?._id === userId &&
+        WORKABLE_TASK_STATUSES.includes(task.status),
+    ) ?? null
+  );
+}
+
+/**
+ * The task to work on next:
+ * - If `currentUserId` is given and tasks have team assignments:
+ *   1. Tasks assigned to me (CHANGES_REQUESTED -> IN_PROGRESS -> AVAILABLE)
+ *   2. First unassigned AVAILABLE task (if I have 0 active workable tasks)
+ *   3. Fallback to earliest open task.
+ */
+export function pickNextTask(tasks = [], currentUserId = null) {
   const ordered = sortBySequence(tasks);
   const priorities = [TASK_STATUS.CHANGES_REQUESTED, TASK_STATUS.IN_PROGRESS, TASK_STATUS.AVAILABLE];
+
+  if (currentUserId && ordered.some((t) => Boolean(t?.teamId))) {
+    // 1. My assigned workable tasks
+    for (const status of priorities) {
+      const mine = ordered.find(
+        (task) => task.status === status && task.assignedTo?._id === currentUserId,
+      );
+      if (mine) return mine;
+    }
+    // 2. First unassigned AVAILABLE task
+    const unassignedAvailable = ordered.find(
+      (task) => task.status === TASK_STATUS.AVAILABLE && !task.assignedTo?._id,
+    );
+    if (unassignedAvailable) return unassignedAvailable;
+  }
+
   for (const status of priorities) {
     const match = ordered.find((task) => task.status === status);
     if (match) return match;

@@ -146,7 +146,7 @@ export function PaymentSuccess({ enrollment, orderId }) {
       <p>
         {label ? <span className="font-medium text-slate-900">{label}. </span> : null}
         {isTeam
-          ? 'Your payment is confirmed. Your team starts as soon as every member has joined, been assessed and paid.'
+          ? 'Your consolidated team payment is confirmed! Your team is now active — invite or track remaining teammates from your team page, and start working on your parallel tasks.'
           : 'Your day-wise schedule, SOPs and first tasks are unlocked.'}
       </p>
       <dl className="grid gap-2 pt-2 sm:grid-cols-2">

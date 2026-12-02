@@ -5,6 +5,7 @@ import { useCompanyInternships } from '@/features/internships/hooks/useCompanyIn
 import { InternshipDetailsModal } from '@/features/internships/components/InternshipDetailsModal';
 import { PartnerLogo } from '@/features/internships/components/PartnerLogo';
 import { CatalogTabs } from '../components/CatalogTabs';
+import { GroupDiscountCard } from '../components/GroupDiscountCard';
 import { InternshipEditorModal } from '../components/InternshipEditorModal';
 import {
   Briefcase,
@@ -166,6 +167,8 @@ export default function AdminInternshipsPage() {
       >
         <CatalogTabs />
       </PageHeader>
+
+      <GroupDiscountCard />
 
       {/* Stats Summary Bar */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

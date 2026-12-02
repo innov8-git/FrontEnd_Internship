@@ -5,14 +5,29 @@ import { ArrowLeft, ArrowRight, Lock } from '@/shared/icons';
 import { getMissingPrerequisites } from '../utils/taskActions';
 
 /**
- * Shown instead of the instructions while a task is locked (GP6): every prerequisite that is
- * not approved yet, with its status and a link to it.
+ * Shown instead of the instructions while a task is locked (GP6):
+ * - Individual enrollments: every prerequisite that is not approved yet.
+ * - Team enrollments (Option B concurrency window): clear explanation of team parallel slots.
  */
 export function LockedTaskNotice({ progress }) {
-  const missing = getMissingPrerequisites(progress);
-  const description = missing.length
-    ? `Get ${missing.length === 1 ? 'this task' : `these ${missing.length} tasks`} approved and this one unlocks automatically.`
-    : 'It unlocks automatically once the earlier tasks are approved.';
+  const isTeamConcurrency = progress?.unlockMode === 'TEAM_CONCURRENCY';
+  const limit = Number(progress?.teamConcurrencyLimit) || 1;
+  const unapprovedCap = Number(progress?.teamUnapprovedCap) || limit * 2;
+  const unapprovedCount = Number(progress?.unapprovedCount) || 0;
+  const capReached = isTeamConcurrency && unapprovedCount >= unapprovedCap;
+
+  const missing = isTeamConcurrency ? [] : getMissingPrerequisites(progress);
+
+  let description;
+  if (isTeamConcurrency) {
+    description = capReached
+      ? `Your team has reached the review buffer (${unapprovedCount} of ${unapprovedCap} unapproved tasks). This task unlocks automatically as soon as your trainer approves a submitted task.`
+      : `Your team can work on up to ${limit} ${limit === 1 ? 'task' : 'tasks'} at once (1 per joined member). This task unlocks automatically as soon as an active task is submitted.`;
+  } else {
+    description = missing.length
+      ? `Get ${missing.length === 1 ? 'this task' : `these ${missing.length} tasks`} approved and this one unlocks automatically.`
+      : 'It unlocks automatically once the earlier tasks are approved.';
+  }
 
   return (
     <Card padding="none">

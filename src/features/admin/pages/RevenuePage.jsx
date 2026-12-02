@@ -14,6 +14,7 @@ import { useDocumentTitle } from '@/shared/hooks';
 import { formatCompactMoney, formatDateTime, formatDuration, formatMoney } from '@/shared/utils/helpers';
 import { getAdminRevenue } from '@/services/adminService';
 import { queryKeys } from '@/services/queryKeys';
+import { GroupDiscountCard } from '@/features/catalog/components/GroupDiscountCard';
 import { ClearFiltersButton } from '../components/ClearFiltersButton';
 import { DateRangeFilter } from '../components/DateRangeFilter';
 import { FilterSelect } from '../components/FilterSelect';
@@ -136,6 +137,8 @@ export function RevenuePage() {
         title="Revenue"
         description="Track student payments, filter by domain, duration and project to calculate revenue. All amounts shown in INR (paise converted to rupees)."
       />
+
+      <GroupDiscountCard />
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -17,8 +17,8 @@ const SUMMARY_ITEMS = [
   { status: TASK_STATUS.LOCKED, label: 'Locked', dot: 'bg-slate-400' },
 ];
 
-function NextUp({ tasks, counts }) {
-  const next = pickNextTask(tasks);
+function NextUp({ tasks, counts, currentUserId = null }) {
+  const next = pickNextTask(tasks, currentUserId);
   const allApproved = tasks.length > 0 && counts[TASK_STATUS.APPROVED] === tasks.length;
 
   if (next) {
@@ -67,7 +67,7 @@ function NextUp({ tasks, counts }) {
 }
 
 /** Summary strip of the task board (GP5): approved x/y, counts per status and the next task. */
-export function TaskSummary({ tasks = [], className }) {
+export function TaskSummary({ tasks = [], currentUserId = null, className }) {
   const counts = countByStatus(tasks);
   const total = tasks.length;
   const approved = counts[TASK_STATUS.APPROVED];
@@ -100,7 +100,7 @@ export function TaskSummary({ tasks = [], className }) {
         aria-label="Next up"
         className="min-w-0 rounded-b-xl border-t border-slate-100 bg-slate-50/70 p-5 lg:rounded-b-none lg:rounded-r-xl lg:border-l lg:border-t-0"
       >
-        <NextUp tasks={tasks} counts={counts} />
+        <NextUp tasks={tasks} counts={counts} currentUserId={currentUserId} />
       </section>
     </Card>
   );

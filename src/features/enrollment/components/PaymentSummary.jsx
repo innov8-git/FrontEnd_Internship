@@ -6,13 +6,13 @@ import { PriceLines } from './PriceBreakdown';
 
 /**
  * Order summary on /payment/:enrollmentId (SN9): what is being bought (designation, domain,
- * duration, enrollment type), the accepted terms version, who is billed, and the locked price from
- * `enrollment.priceSnapshot`. Display only — the amount charged is always the server's.
+ * duration, enrollment type, team & seats covered), accepted terms, who is billed, and locked price.
  */
 export function PaymentSummary({ enrollment, user, className }) {
   const plan = enrollment?.plan ?? {};
   const snapshot = enrollment?.priceSnapshot ?? null;
   const isTeam = enrollment?.enrollmentType === ENROLLMENT_TYPE.TEAM;
+  const seatCount = Number(snapshot?.seatCount) || Number(enrollment?.team?.targetSize) || 1;
   const planMeta = [plan.domain?.name, plan.durationMonths ? formatDuration(plan.durationMonths) : null]
     .filter(Boolean)
     .join(' · ');
@@ -53,16 +53,16 @@ export function PaymentSummary({ enrollment, user, className }) {
               value: <StatusBadge status={enrollment?.enrollmentType} dot={false} />,
             },
             isTeam && { label: 'Team', value: enrollment?.team?.name },
-            {
-              label: 'Terms accepted',
-              value: enrollment?.termsAcceptedVersion ? (
-                `Version ${enrollment.termsAcceptedVersion}`
-              ) : (
-                <span className="font-medium text-amber-700">Not accepted yet</span>
-              ),
+            isTeam && enrollment?.team?.college && {
+              label: 'College',
+              value: enrollment.team.college,
+            },
+            isTeam && {
+              label: 'Seats covered',
+              value: `${seatCount} members (consolidated)`,
             },
             {
-              label: 'Billed to',
+              label: isTeam ? 'Billed to (Team Leader)' : 'Billed to',
               value: (
                 <>
                   <span className="block font-medium">{user?.name ?? '—'}</span>
@@ -70,18 +70,26 @@ export function PaymentSummary({ enrollment, user, className }) {
                 </>
               ),
             },
-          ]}
+          ].filter(Boolean)}
         />
 
         {snapshot ? (
           <section aria-label="Price" className="border-t border-slate-100 pt-5">
             <PriceLines
               basePrice={snapshot.basePrice}
+              unitBasePrice={snapshot.unitBasePrice}
+              unitIndividualPrice={snapshot.unitIndividualPrice}
+              seatCount={snapshot.seatCount || seatCount}
               discountPercent={snapshot.discountPercent}
+              groupDiscountPercent={snapshot.groupDiscountPercent}
+              groupSubtotal={snapshot.groupSubtotal}
+              groupSavings={snapshot.groupSavings}
+              totalSavings={snapshot.totalSavings}
+              effectivePerMember={snapshot.effectivePerMember}
               payableAmount={snapshot.payableAmount}
               currency={snapshot.currency}
               enrollmentType={enrollment?.enrollmentType}
-              payableLabel="Total payable"
+              payableLabel={isTeam ? 'Total payable (all seats)' : 'Total payable'}
             />
           </section>
         ) : null}
