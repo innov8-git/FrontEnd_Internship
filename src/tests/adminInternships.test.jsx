@@ -1,7 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminInternshipsPage from '@/features/catalog/pages/AdminInternshipsPage';
+
+function renderWithQuery(ui) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 import { InternshipEditorModal } from '@/features/catalog/components/InternshipEditorModal';
 import * as catalogHooks from '@/features/catalog/hooks/useCatalogAdmin';
 import { FeaturedInternships } from '@/features/internships/components/FeaturedInternships';
@@ -18,11 +30,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
   });
 
   it('renders all default partner companies and positions with statistics', () => {
-    render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    renderWithQuery(<AdminInternshipsPage />);
 
     // Title and stats
     expect(screen.getByRole('heading', { name: /Partner Internships/i })).toBeInTheDocument();
@@ -45,11 +53,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
   });
 
   it('filters table by track (Web vs App) and search query', () => {
-    render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    renderWithQuery(<AdminInternshipsPage />);
 
     // Search query
     const searchInput = screen.getByPlaceholderText(/Search by company, role title, or domain.../i);
@@ -73,11 +77,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
 
   it('allows admin to edit an existing internship and reflects live across the student portal', async () => {
     // 1. Render Admin Page
-    const { unmount } = render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    const { unmount } = renderWithQuery(<AdminInternshipsPage />);
 
     // Find the first edit button (for Inlarge Software Web)
     const editButtons = screen.getAllByTitle('Edit Internship Position');
@@ -118,11 +118,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
 
   it('allows admin to insert a brand new partner internship and renders on student portal', async () => {
     // 1. Render Admin Page
-    const { unmount } = render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    const { unmount } = renderWithQuery(<AdminInternshipsPage />);
 
     // Click "Post New Internship"
     const postBtn = screen.getByRole('button', { name: /Post New Internship/i });
@@ -175,11 +171,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
   });
 
   it('allows admin to delete an internship position with confirmation', async () => {
-    render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    renderWithQuery(<AdminInternshipsPage />);
 
     expect(screen.getByText('8')).toBeInTheDocument();
 
@@ -199,11 +191,7 @@ describe('Admin Partner Internships Management & Cross-Portal Sync', () => {
   });
 
   it('allows admin to reset all internships back to default 4 companies', async () => {
-    render(
-      <MemoryRouter>
-        <AdminInternshipsPage />
-      </MemoryRouter>,
-    );
+    renderWithQuery(<AdminInternshipsPage />);
 
     // Delete one item
     const deleteButtons = screen.getAllByTitle('Delete Internship Position');

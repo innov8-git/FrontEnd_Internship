@@ -72,23 +72,28 @@ export function targetFromAssignment(row) {
     };
   }
   const student = assignmentStudent(row);
+  const projectTitle = row?.enrollment?.project?.title;
   return {
     type,
     id: assignmentTargetId(row),
     name: student?.name || 'Unknown student',
-    detail: plan || student?.email || '',
-    searchText: student?.name ?? '',
+    detail: [projectTitle, plan || student?.email].filter(Boolean).join(' · '),
+    searchText: [student?.name, projectTitle].filter(Boolean).join(' '),
   };
 }
 
 export function targetFromEnrollment(enrollment) {
+  const projectTitle = enrollment.project?.title;
+  const trackLabel = enrollment.track === 'app' ? 'App' : enrollment.track === 'web' ? 'Web' : null;
   return {
     type: TARGET_TYPE.ENROLLMENT,
     id: enrollment._id,
     name: enrollment.student?.name || 'Unknown student',
-    detail: [planLabel(enrollment.plan), enrollment.student?.email].filter(Boolean).join(' · '),
+    detail: [projectTitle, planLabel(enrollment.plan), trackLabel, enrollment.student?.email]
+      .filter(Boolean)
+      .join(' · '),
     status: enrollment.status,
-    searchText: enrollment.student?.name ?? '',
+    searchText: [enrollment.student?.name, projectTitle].filter(Boolean).join(' '),
   };
 }
 

@@ -34,6 +34,7 @@ import { RoleChangeDialog } from '../components/RoleChangeDialog';
 import { UserStatusDialog } from '../components/UserStatusDialog';
 import { DeleteUserDialog } from '../components/DeleteUserDialog';
 import { ChangeTrainerDialog } from '../components/ChangeTrainerDialog';
+import { StudentEnrollmentsDrawer } from '../components/StudentEnrollmentsDrawer';
 import { OPTIONS_STALE_MS, ROLE_OPTIONS, USER_STATUS_OPTIONS } from '../constants';
 import { fetchAdminUsers } from '../hooks/useAdminUsers';
 import { useUrlFilters } from '../hooks/useUrlFilters';
@@ -79,6 +80,8 @@ export function UsersPage() {
   const [roleTarget, setRoleTarget] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [trainerTarget, setTrainerTarget] = useState(null);
+  const [trainerInitialEnrollmentId, setTrainerInitialEnrollmentId] = useState(null);
+  const [studentOverviewTarget, setStudentOverviewTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const queryClient = useQueryClient();
@@ -129,19 +132,33 @@ export function UsersPage() {
         sortable: true,
         headerClassName: 'min-w-[220px]',
         className: 'min-w-[220px]',
-        cell: (user) => (
-          <div>
-            <PersonCell person={user} isYou={user._id === currentUserId} />
-            {user.referredByTpo ? (
-              <span
-                className="mt-1 inline-flex items-center rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"
-                title={`Referred by TPO ${user.referredByTpo.name} (${user.referredByTpo.college})`}
-              >
-                TPO: {user.referredByTpo.referralCode}
-              </span>
-            ) : null}
-          </div>
-        ),
+        cell: (user) => {
+          const isStudent = (user.roles ?? []).includes(ROLES.STUDENT);
+          return (
+            <div>
+              {isStudent ? (
+                <button
+                  type="button"
+                  onClick={() => setStudentOverviewTarget(user)}
+                  title="View enrolled domains, projects & assigned mentors"
+                  className="group w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
+                >
+                  <PersonCell person={user} isYou={user._id === currentUserId} />
+                </button>
+              ) : (
+                <PersonCell person={user} isYou={user._id === currentUserId} />
+              )}
+              {user.referredByTpo ? (
+                <span
+                  className="mt-1 inline-flex items-center rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"
+                  title={`Referred by TPO ${user.referredByTpo.name} (${user.referredByTpo.college})`}
+                >
+                  TPO: {user.referredByTpo.referralCode}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         key: 'roles',
@@ -447,10 +464,22 @@ export function UsersPage() {
       />
       <ChangeTrainerDialog
         student={trainerTarget}
+        initialEnrollmentId={trainerInitialEnrollmentId}
         open={Boolean(trainerTarget)}
         onClose={() => {
           focusRowActions(trainerTarget?._id);
           setTrainerTarget(null);
+          setTrainerInitialEnrollmentId(null);
+        }}
+      />
+      <StudentEnrollmentsDrawer
+        student={studentOverviewTarget}
+        open={Boolean(studentOverviewTarget)}
+        onClose={() => setStudentOverviewTarget(null)}
+        onAssignProject={(student, enrollmentId) => {
+          setStudentOverviewTarget(null);
+          setTrainerInitialEnrollmentId(enrollmentId);
+          setTrainerTarget(student);
         }}
       />
     </div>

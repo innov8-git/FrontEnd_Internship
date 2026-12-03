@@ -31,6 +31,14 @@ export function TrainerAssignmentsDrawer({ trainer, initialTab = 'all', open, on
   const studentAssignments = assignments.filter((a) => Boolean(a.enrollmentId));
   const teamAssignments = assignments.filter((a) => Boolean(a.teamId));
 
+  const studentProjectCounts = new Map();
+  for (const a of studentAssignments) {
+    const sid = a.student?._id || a.student?.email;
+    if (sid) {
+      studentProjectCounts.set(sid, (studentProjectCounts.get(sid) || 0) + 1);
+    }
+  }
+
   const handleUnassign = async (assignmentId) => {
     try {
       setUnassigningId(assignmentId);
@@ -144,31 +152,56 @@ export function TrainerAssignmentsDrawer({ trainer, initialTab = 'all', open, on
                   </div>
                 ) : (
                   <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                    {studentAssignments.map((assignment) => (
-                      <li
-                        key={assignment._id}
-                        className="flex items-center justify-between p-3 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {assignment.student?.name || 'Student Enrollment'}
-                          </p>
-                          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                            {assignment.student?.email || 'Individual'} · Assigned {formatDate(assignment.assignedAt)}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
-                          loading={unassigningId === assignment._id}
-                          onClick={() => handleUnassign(assignment._id)}
+                    {studentAssignments.map((assignment) => {
+                      const sid = assignment.student?._id || assignment.student?.email;
+                      const projectCount = sid ? studentProjectCounts.get(sid) || 1 : 1;
+                      const projectTitle = assignment.project?.title;
+                      const planParts = [
+                        assignment.plan?.domain?.name,
+                        assignment.plan?.designation?.name,
+                        assignment.plan?.durationMonths ? `${assignment.plan.durationMonths}m` : null,
+                        assignment.track === 'app' ? 'App' : assignment.track === 'web' ? 'Web' : null,
+                      ].filter(Boolean);
+                      return (
+                        <li
+                          key={assignment._id}
+                          className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
                         >
-                          <Trash2 className="h-4 w-4" />
-                          <span className="sr-only">Unassign</span>
-                        </Button>
-                      </li>
-                    ))}
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                {assignment.student?.name || 'Student Enrollment'}
+                              </p>
+                              {projectCount > 1 ? (
+                                <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
+                                  {projectCount} projects
+                                </span>
+                              ) : null}
+                            </div>
+                            {projectTitle || planParts.length > 0 ? (
+                              <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+                                {[projectTitle || 'Project not assigned', planParts.join(' · ')]
+                                  .filter(Boolean)
+                                  .join(' — ')}
+                              </p>
+                            ) : null}
+                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                              {assignment.student?.email || 'Individual'} · Assigned {formatDate(assignment.assignedAt)}
+                            </p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
+                            loading={unassigningId === assignment._id}
+                            onClick={() => handleUnassign(assignment._id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">Unassign</span>
+                          </Button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
