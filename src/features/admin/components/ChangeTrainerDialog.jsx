@@ -1,26 +1,106 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Modal, Select, toast } from '@/shared/components/ui';
 import { GraduationCap, UserCheck, UserCog, UserX } from '@/shared/icons';
+import { getAdminEnrollments } from '@/services/adminService';
+import { queryKeys } from '@/services/queryKeys';
+import { ENROLLMENT_STATUS } from '@/shared/constants';
+import { formatDuration } from '@/shared/utils/helpers';
 import { useTrainerOptions } from '@/features/assignments/hooks/useAssignments';
 import { useUpdateStudentTrainer } from '../hooks/useAdminUsers';
 
-export function ChangeTrainerDialog({ student, open, onClose }) {
+function formatEnrollmentOption(enrollment) {
+  const projectTitle = enrollment.project?.title || 'Project not assigned';
+  const planParts = [
+    enrollment.plan?.designation?.name,
+    enrollment.plan?.domain?.name,
+    enrollment.plan?.durationMonths ? formatDuration(enrollment.plan.durationMonths) : null,
+    enrollment.track === 'app' ? 'App' : 'Web',
+  ].filter(Boolean);
+  const mentorName = enrollment.assignedTrainer?.assigned
+    ? enrollment.assignedTrainer.trainer?.name
+    : 'Unassigned';
+  return `${projectTitle} — ${planParts.join(' · ')} (Mentor: ${mentorName})`;
+}
+
+export function ChangeTrainerDialog({ student, open, onClose, initialEnrollmentId = null }) {
   const trainersQuery = useTrainerOptions();
   const updateMutation = useUpdateStudentTrainer();
 
-  const currentAssignment = student?.assignedTrainer;
-  const currentTrainer = currentAssignment?.trainer;
-  const isAssigned = Boolean(currentAssignment?.assigned && currentTrainer);
+  const studentEnrollmentsQuery = useQuery({
+    queryKey: [...queryKeys.admin.enrollments, 'student-mentor', student?._id],
+    queryFn: () => getAdminEnrollments({ search: student?.email || student?.name, limit: 50 }),
+    enabled: Boolean(open && student?._id),
+    staleTime: 10_000,
+  });
 
+  const studentEnrollments = useMemo(() => {
+    const items = studentEnrollmentsQuery.data?.items ?? [];
+    return items.filter(
+      (e) =>
+        (e.userId === student?._id || e.student?._id === student?._id) &&
+        e.status !== ENROLLMENT_STATUS.CANCELLED,
+    );
+  }, [studentEnrollmentsQuery.data, student?._id]);
+
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('');
   const [selectedTrainerId, setSelectedTrainerId] = useState('');
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialEnrollmentId) {
+      setSelectedEnrollmentId(initialEnrollmentId);
+      return;
+    }
+    if (studentEnrollments.length > 0) {
+      const stillValid = studentEnrollments.some((e) => e._id === selectedEnrollmentId);
+      if (!stillValid) {
+        const preferred =
+          studentEnrollments.find((e) =>
+            [ENROLLMENT_STATUS.IN_PROGRESS, ENROLLMENT_STATUS.ACTIVE].includes(e.status),
+          ) || studentEnrollments[0];
+        setSelectedEnrollmentId(preferred._id);
+      }
+    } else if (student?.assignedTrainer?.enrollmentId) {
+      setSelectedEnrollmentId(student.assignedTrainer.enrollmentId);
+    } else {
+      setSelectedEnrollmentId('');
+    }
+  }, [
+    open,
+    initialEnrollmentId,
+    studentEnrollments,
+    selectedEnrollmentId,
+    student?.assignedTrainer?.enrollmentId,
+  ]);
+
+  const selectedEnrollment = useMemo(
+    () => studentEnrollments.find((e) => e._id === selectedEnrollmentId) || null,
+    [studentEnrollments, selectedEnrollmentId],
+  );
+
+  const currentAssignment = selectedEnrollment
+    ? selectedEnrollment.assignedTrainer
+    : student?.assignedTrainer;
+  const currentTrainer = currentAssignment?.trainer;
+  const isAssigned = Boolean(currentAssignment?.assigned && currentTrainer);
 
   useEffect(() => {
     if (open) {
       setSelectedTrainerId(currentAssignment?.trainerId || '');
       setError(null);
     }
-  }, [open, currentAssignment]);
+  }, [open, selectedEnrollmentId, currentAssignment?.trainerId]);
+
+  const enrollmentOptions = useMemo(
+    () =>
+      studentEnrollments.map((e) => ({
+        value: e._id,
+        label: formatEnrollmentOption(e),
+      })),
+    [studentEnrollments],
+  );
 
   const trainers = useMemo(() => trainersQuery.data ?? [], [trainersQuery.data]);
 
@@ -47,13 +127,17 @@ export function ChangeTrainerDialog({ student, open, onClose }) {
     try {
       await updateMutation.mutateAsync({
         id: student._id,
+        enrollmentId: selectedEnrollmentId || undefined,
         trainerId: selectedTrainerId,
       });
       const chosenTrainer = trainers.find((t) => t._id === selectedTrainerId);
+      const projectLabel = selectedEnrollment?.project?.title
+        ? ` (${selectedEnrollment.project.title})`
+        : '';
       toast.success(
         isAssigned
-          ? `Trainer changed to ${chosenTrainer?.name || 'new trainer'} for ${student.name}`
-          : `Trainer ${chosenTrainer?.name || ''} assigned to ${student.name}`,
+          ? `Trainer changed to ${chosenTrainer?.name || 'new trainer'} for ${student.name}${projectLabel}`
+          : `Trainer ${chosenTrainer?.name || ''} assigned to ${student.name}${projectLabel}`,
       );
       onClose();
     } catch (err) {
@@ -65,6 +149,7 @@ export function ChangeTrainerDialog({ student, open, onClose }) {
     try {
       await updateMutation.mutateAsync({
         id: student._id,
+        enrollmentId: selectedEnrollmentId || undefined,
         unassign: true,
       });
       toast.success(`Trainer unassigned from ${student.name}`);
@@ -124,6 +209,19 @@ export function ChangeTrainerDialog({ student, open, onClose }) {
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">{student.email}</p>
           </div>
         </div>
+
+        {/* Internship / Project selector for students with multiple enrollments */}
+        {enrollmentOptions.length > 0 ? (
+          <Select
+            label="Internship / Project"
+            options={enrollmentOptions}
+            value={selectedEnrollmentId}
+            onChange={(e) => {
+              setSelectedEnrollmentId(e.target.value);
+              setError(null);
+            }}
+          />
+        ) : null}
 
         {/* Current trainer status card */}
         <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">

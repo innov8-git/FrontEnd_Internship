@@ -43,13 +43,21 @@ export function useUpdateUserStatus() {
   });
 }
 
-/** PATCH /admin/users/:id/trainer — mutate({ id, trainerId, unassign }). */
+/** PATCH /admin/users/:id/trainer — mutate({ id, enrollmentId, trainerId, unassign }). */
 export function useUpdateStudentTrainer() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateUserData();
   return useMutation({
-    mutationFn: ({ id, trainerId, unassign }) =>
-      updateStudentTrainer(id, { trainerId, unassign }),
-    onSuccess: () => invalidate(),
+    mutationFn: ({ id, enrollmentId, trainerId, unassign }) =>
+      updateStudentTrainer(id, { enrollmentId, trainerId, unassign }),
+    onSuccess: () =>
+      Promise.all([
+        invalidate(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.assignments }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.assignmentsSummary }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.enrollments }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all }),
+      ]),
   });
 }
 
