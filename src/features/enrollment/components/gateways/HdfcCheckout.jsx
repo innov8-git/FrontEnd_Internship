@@ -14,7 +14,7 @@ import { planLabel } from '../../utils/plans';
  *
  * Adapter props (shared with all gateways): { order, enrollment, user, open, onClose, onComplete }.
  */
-export function HdfcCheckout({ order, enrollment, user, open, onClose, onComplete }) {
+export function HdfcCheckout({ order, enrollment, user: _user, open, onClose, onComplete }) {
   const [redirecting, setRedirecting] = useState(false);
   const callbacks = useRef({ onClose, onComplete });
   callbacks.current = { onClose, onComplete };
