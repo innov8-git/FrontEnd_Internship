@@ -98,6 +98,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   'TPO_STATUS_UPDATED',
   'TPO_DELETED',
   'CERTIFICATE_EMAIL_RESENT',
+  'OFFER_LETTER_SENT',
+  'OFFER_LETTER_SEND_FAILED',
 ]);
 
 export const AUDIT_ACTION_OPTIONS = AUDIT_ACTIONS.map((action) => ({

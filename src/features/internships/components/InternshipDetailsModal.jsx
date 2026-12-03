@@ -27,7 +27,6 @@ import {
   ChevronDown,
   Clock,
   Code2,
-  CreditCard,
   FileText,
   FolderGit2,
   Globe,
@@ -285,12 +284,17 @@ export function InternshipDetailsModal({
     setActiveTab('apply');
   };
 
+  const authUserRef = useRef(auth?.user);
+  authUserRef.current = auth?.user;
+
   useEffect(() => {
     if (auth?.user) {
       setFormData((prev) => ({
         ...prev,
         fullName: prev.fullName || auth.user.name || '',
         email: prev.email || auth.user.email || '',
+        college: prev.college || auth.user.college || '',
+        phone: prev.phone || auth.user.phone || '',
       }));
     }
   }, [auth]);
@@ -298,6 +302,7 @@ export function InternshipDetailsModal({
   // Sync state when modal opens or partner/initialRole/enrollment changes
   useEffect(() => {
     if (partner) {
+      const currentUser = authUserRef.current;
       const defaultRole =
         initialRole ||
         partner.roles?.[0] ||
@@ -313,10 +318,10 @@ export function InternshipDetailsModal({
 
       setFormData((prev) => ({
         ...prev,
-        fullName: prev.fullName || auth?.user?.name || '',
-        email: prev.email || auth?.user?.email || '',
-        college: prev.college || auth?.user?.college || '',
-        phone: prev.phone || auth?.user?.phone || '',
+        fullName: prev.fullName || currentUser?.name || '',
+        email: prev.email || currentUser?.email || '',
+        college: prev.college || currentUser?.college || '',
+        phone: prev.phone || currentUser?.phone || '',
         preferredTrack: enrollment?.track || defaultRole?.track || 'web',
         selectedDomain: defaultDomain,
         duration: defaultDur,
