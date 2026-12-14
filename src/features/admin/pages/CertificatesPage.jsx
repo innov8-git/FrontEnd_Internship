@@ -8,16 +8,17 @@ import {
   Tabs,
   toast,
 } from '@/shared/components/ui';
-import { Award, Send } from '@/shared/icons';
+import { Award, CheckCircle2, Eye, Send } from '@/shared/icons';
 import { CERTIFICATE_STATUS, PAGE_SIZE_OPTIONS } from '@/shared/constants';
 import { queryKeys } from '@/services/queryKeys';
 import { useDocumentTitle } from '@/shared/hooks';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { formatDate, formatDuration } from '@/shared/utils/helpers';
+import { CertificateReviewModal } from '../components/CertificateReviewModal';
 import { ClearFiltersButton } from '../components/ClearFiltersButton';
 import { FilterSelect } from '../components/FilterSelect';
 import { PersonCell } from '../components/PersonCell';
-import { CERTIFICATE_STATUS_OPTIONS, EMAIL_STATUS_TABS } from '../constants';
+import { CERTIFICATE_STATUS_TABS, EMAIL_STATUS_TABS } from '../constants';
 import {
   fetchAdminCertificates,
   hasPendingEmail,
@@ -25,27 +26,36 @@ import {
 } from '../hooks/useAdminCertificates';
 import { useUrlFilters } from '../hooks/useUrlFilters';
 
-const FILTER_KEYS = ['emailStatus', 'status'];
-const INITIAL_SORT = { key: 'issuedAt', direction: 'desc' };
-/** After a resend, poll briefly so the email status settles (PENDING → SENT) without a manual refresh. */
+const FILTER_KEYS = ['status', 'emailStatus'];
+const INITIAL_SORT = { key: 'createdAt', direction: 'desc' };
 const POLL_WINDOW_MS = 20 * 1000;
 const POLL_INTERVAL_MS = 2500;
+
+const EMAIL_FILTER_OPTIONS = EMAIL_STATUS_TABS.filter((tab) => tab.value !== '');
 
 function studentOf(certificate) {
   return certificate.student ?? { name: certificate.studentName };
 }
 
-/** KD12 certificate monitoring: email delivery status and "Resend email" (never issues a new certificate). */
+/**
+ * Admin Certificates page: review & approve pending certificates, preview/edit details,
+ * send PDFs to students, revoke issued certificates, and monitor/resend email delivery.
+ */
 export function CertificatesPage() {
   useDocumentTitle('Certificates');
   const { values, setValue, clear, activeCount } = useUrlFilters(FILTER_KEYS);
+  const [reviewTarget, setReviewTarget] = useState(null);
   const [resendTarget, setResendTarget] = useState(null);
   const [pollUntil, setPollUntil] = useState(0);
   const resend = useResendCertificateEmail();
 
+  // Default to Pending approval unless the admin picked another tab or filtered by emailStatus
+  const activeTab = values.status || (values.emailStatus ? 'ALL' : CERTIFICATE_STATUS.PENDING_APPROVAL);
+  const effectiveStatus = activeTab === 'ALL' ? '' : activeTab;
+
   const filters = useMemo(
-    () => ({ emailStatus: values.emailStatus, status: values.status }),
-    [values.emailStatus, values.status],
+    () => ({ emailStatus: values.emailStatus, status: effectiveStatus }),
+    [values.emailStatus, effectiveStatus],
   );
 
   const queryOptions = {
@@ -59,9 +69,16 @@ export function CertificatesPage() {
         key: 'certificateNo',
         header: 'Certificate',
         sortable: true,
-        cell: (certificate) => (
-          <span className="whitespace-nowrap font-mono text-xs text-slate-900">{certificate.certificateNo}</span>
-        ),
+        cell: (certificate) =>
+          certificate.certificateNo ? (
+            <span className="whitespace-nowrap font-mono text-xs text-slate-900">
+              {certificate.certificateNo}
+            </span>
+          ) : (
+            <span className="whitespace-nowrap text-xs italic text-slate-400">
+              Assigned on approval
+            </span>
+          ),
       },
       {
         key: 'student',
@@ -74,11 +91,14 @@ export function CertificatesPage() {
         cell: (certificate) => (
           <div className="min-w-0 max-w-[16rem]">
             <p className="truncate font-medium text-slate-900">
-              {certificate.designation?.name || 'Unknown designation'}
+              {certificate.details?.designation ||
+                certificate.designation?.name ||
+                'Unknown designation'}
             </p>
             <p className="truncate text-xs text-slate-500">
               {[
-                certificate.domain?.name,
+                certificate.details?.companyName,
+                certificate.details?.department || certificate.domain?.name,
                 certificate.durationMonths ? formatDuration(certificate.durationMonths) : null,
               ]
                 .filter(Boolean)
@@ -88,11 +108,15 @@ export function CertificatesPage() {
         ),
       },
       {
-        key: 'issuedAt',
-        header: 'Issued',
+        key: 'createdAt',
+        header: 'Date',
         sortable: true,
         cell: (certificate) => (
-          <span className="whitespace-nowrap text-slate-600">{formatDate(certificate.issuedAt)}</span>
+          <span className="whitespace-nowrap text-slate-600">
+            {certificate.issuedAt
+              ? formatDate(certificate.issuedAt)
+              : formatDate(certificate.createdAt)}
+          </span>
         ),
       },
       {
@@ -107,7 +131,7 @@ export function CertificatesPage() {
           certificate.emailStatus ? (
             <StatusBadge status={certificate.emailStatus} />
           ) : (
-            <span className="text-sm text-slate-500">—</span>
+            <span className="text-sm text-slate-400">—</span>
           ),
       },
       {
@@ -115,23 +139,55 @@ export function CertificatesPage() {
         header: <span className="sr-only">Actions</span>,
         align: 'right',
         cell: (certificate) => {
-          if (certificate.status === CERTIFICATE_STATUS.REVOKED) {
+          const name = studentOf(certificate).name || 'the student';
+
+          if (certificate.status === CERTIFICATE_STATUS.PENDING_APPROVAL) {
             return (
-              <span className="whitespace-nowrap text-xs text-slate-500">
-                Not available<span className="sr-only"> for a revoked certificate</span>
-              </span>
+              <Button
+                size="sm"
+                leftIcon={CheckCircle2}
+                onClick={() => setReviewTarget(certificate)}
+                aria-label={`Review and approve certificate for ${name}`}
+              >
+                Review &amp; Approve
+              </Button>
             );
           }
-          const name = studentOf(certificate).name || 'the student';
+
+          if (certificate.status === CERTIFICATE_STATUS.ISSUED) {
+            return (
+              <div className="flex items-center justify-end gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={Eye}
+                  onClick={() => setReviewTarget(certificate)}
+                  aria-label={`View certificate ${certificate.certificateNo}`}
+                >
+                  View
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={Send}
+                  onClick={() => setResendTarget(certificate)}
+                  aria-label={`Resend certificate ${certificate.certificateNo} to ${name}`}
+                >
+                  Resend
+                </Button>
+              </div>
+            );
+          }
+
           return (
             <Button
               variant="outline"
               size="sm"
-              leftIcon={Send}
-              onClick={() => setResendTarget(certificate)}
-              aria-label={`Resend certificate ${certificate.certificateNo} to ${name}`}
+              leftIcon={Eye}
+              onClick={() => setReviewTarget(certificate)}
+              aria-label={`Inspect certificate for ${name}`}
             >
-              Resend email
+              View
             </Button>
           );
         },
@@ -148,14 +204,14 @@ export function CertificatesPage() {
     try {
       await resend.mutateAsync(target._id);
       setPollUntil(Date.now() + POLL_WINDOW_MS);
-      toast.success('Certificate email queued', {
+      toast.success('Certificate email sent', {
         description: targetStudent?.email
-          ? `It will be sent to ${targetStudent.email} in a moment.`
-          : 'It will be sent in a moment.',
+          ? `Emailed with PDF attached to ${targetStudent.email}.`
+          : 'The certificate email has been sent.',
       });
       setResendTarget(null);
     } catch (error) {
-      toast.error("The email wasn't queued", { description: getErrorMessage(error) });
+      toast.error("The email wasn't sent", { description: getErrorMessage(error) });
     }
   };
 
@@ -163,14 +219,14 @@ export function CertificatesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Certificates"
-        description="Issued certificates and whether their email reached the student. Resending an email never creates a new certificate."
+        description="Review completed internships, verify certificate details, and approve them before they are sent to students."
       >
         <Tabs
           variant="pills"
-          aria-label="Filter by email status"
-          items={EMAIL_STATUS_TABS}
-          value={values.emailStatus}
-          onChange={(value) => setValue('emailStatus', value)}
+          aria-label="Filter by certificate status"
+          items={CERTIFICATE_STATUS_TABS}
+          value={activeTab}
+          onChange={(value) => setValue('status', value)}
         />
       </PageHeader>
 
@@ -187,19 +243,35 @@ export function CertificatesPage() {
         toolbar={
           <>
             <FilterSelect
-              label="Filter by certificate status"
-              allLabel="Issued and revoked"
-              value={values.status}
-              onChange={(value) => setValue('status', value)}
-              options={CERTIFICATE_STATUS_OPTIONS}
+              label="Filter by email status"
+              allLabel="All email statuses"
+              value={values.emailStatus}
+              onChange={(value) => setValue('emailStatus', value)}
+              options={EMAIL_FILTER_OPTIONS}
             />
             <ClearFiltersButton count={activeCount} onClear={() => clear()} />
           </>
         }
         emptyState={{
           icon: Award,
-          title: 'No certificates yet',
-          description: 'Certificates are issued automatically when a student completes every task.',
+          title:
+            effectiveStatus === CERTIFICATE_STATUS.PENDING_APPROVAL
+              ? 'No certificates awaiting approval'
+              : 'No certificates found',
+          description:
+            effectiveStatus === CERTIFICATE_STATUS.PENDING_APPROVAL
+              ? 'When a student finishes all required tasks, their certificate will appear here for your review and approval.'
+              : 'No certificates match the current filters.',
+        }}
+      />
+
+      <CertificateReviewModal
+        certificate={reviewTarget}
+        open={Boolean(reviewTarget)}
+        onClose={() => setReviewTarget(null)}
+        onResend={(cert) => {
+          setReviewTarget(null);
+          setResendTarget(cert);
         }}
       />
 
@@ -211,10 +283,10 @@ export function CertificatesPage() {
         message={
           target ? (
             <>
-              We'll email certificate <span className="font-mono text-slate-900">{target.certificateNo}</span> to{' '}
-              {targetStudent?.name || 'the student'}
-              {targetStudent?.email ? ` at ${targetStudent.email}` : ''} again. The certificate itself does not
-              change and no new certificate is issued.
+              We&apos;ll email certificate{' '}
+              <span className="font-mono text-slate-900">{target.certificateNo}</span> (with PDF
+              attached) to {targetStudent?.name || 'the student'}
+              {targetStudent?.email ? ` at ${targetStudent.email}` : ''} again.
             </>
           ) : null
         }

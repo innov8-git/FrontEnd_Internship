@@ -201,8 +201,10 @@ export function VerificationResult({ certificateNo, query, className }) {
               value: <span className="break-all font-mono">{number}</span>,
             },
             { label: 'Status', value: <StatusBadge status={result.status} /> },
+            result.studentName && { label: 'Awarded to', value: result.studentName },
+            result.companyName && { label: 'Organization', value: result.companyName },
             { label: 'Designation', value: refName(result.designation) },
-            { label: 'Domain', value: refName(result.domain) },
+            { label: 'Department', value: refName(result.domain) },
             {
               label: 'Duration',
               value: result.durationMonths ? formatDuration(result.durationMonths) : null,
@@ -216,8 +218,8 @@ export function VerificationResult({ certificateNo, query, className }) {
       <div className="flex items-start gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500 sm:px-6">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Checked against {APP_NAME} records. For privacy, verification never shows the
-          holder&apos;s personal details.
+          Checked against {APP_NAME} records. For privacy, verification never shows personal
+          contact details.
         </span>
       </div>
     </section>

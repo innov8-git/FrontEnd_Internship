@@ -30,6 +30,7 @@ export function UserMenu({ className }) {
 
   const userRoles = ROLE_PRIORITY.filter((role) => hasRole(role));
   const isTpoOnly = userRoles.length === 1 && userRoles[0] === ROLES.TPO;
+  const isTrainerOnly = userRoles.length === 1 && userRoles[0] === ROLES.TRAINER;
   const dashboardItems =
     userRoles.length > 1
       ? userRoles.map((role) => ({
@@ -59,7 +60,9 @@ export function UserMenu({ className }) {
           icon: User,
           to: hasRole(ROLES.ADMIN) ? ROUTES.ADMIN_PROFILE : ROUTES.PROFILE,
         },
-        { label: 'Browse internships', icon: Briefcase, to: ROUTES.CATALOG },
+        ...(!isTrainerOnly
+          ? [{ label: 'Browse internships', icon: Briefcase, to: ROUTES.CATALOG }]
+          : []),
         { divider: true },
         {
           label: 'Log out',

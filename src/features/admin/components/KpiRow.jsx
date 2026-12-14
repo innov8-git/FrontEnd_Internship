@@ -99,6 +99,7 @@ export function KpiRow({ stats, loading = false, className }) {
   const certificates = stats?.certificates ?? {};
   const pendingReviews = count(stats?.submissions?.pending);
   const activeEnrollments = count(enrollments.active) + count(enrollments.inProgress);
+  const pendingApproval = count(certificates.pendingApproval);
   const revoked = count(certificates.revoked);
 
   return (
@@ -130,9 +131,15 @@ export function KpiRow({ stats, loading = false, className }) {
         <StatCard
           label="Certificates issued"
           value={formatNumber(count(certificates.issued))}
-          hint={revoked > 0 ? `${formatNumber(revoked)} revoked` : 'None revoked'}
+          hint={
+            pendingApproval > 0
+              ? `${formatNumber(pendingApproval)} awaiting approval${revoked > 0 ? ` · ${formatNumber(revoked)} revoked` : ''}`
+              : revoked > 0
+                ? `${formatNumber(revoked)} revoked`
+                : 'None pending approval'
+          }
           icon={Award}
-          tone="success"
+          tone={pendingApproval > 0 ? 'warning' : 'success'}
           loading={loading}
           to={adminLinks.certificates()}
         />

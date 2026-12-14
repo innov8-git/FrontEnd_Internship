@@ -102,15 +102,7 @@ export function getTrainerNavigation({ pendingCount = 0 } = {}) {
     },
     {
       title: 'Account',
-      items: [
-        { label: 'Profile', to: ROUTES.PROFILE, icon: User },
-        {
-          label: 'Browse internships',
-          to: ROUTES.CATALOG,
-          icon: Briefcase,
-          activePaths: [ROUTES.DESIGNATION],
-        },
-      ],
+      items: [{ label: 'Profile', to: ROUTES.PROFILE, icon: User }],
     },
   ];
 }

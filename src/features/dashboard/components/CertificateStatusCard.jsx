@@ -83,19 +83,38 @@ export function CertificateStatusCard({
         </p>
       </div>
     );
-  } else if (enrollment?.status === ENROLLMENT_STATUS.COMPLETED || (total > 0 && approved >= total)) {
+  } else if (certificate?.status === CERTIFICATE_STATUS.REJECTED) {
+    content = (
+      <div>
+        <StatusBadge status={CERTIFICATE_STATUS.REJECTED} />
+        <p className="mt-3 text-sm text-slate-600">
+          Your certificate is currently on hold during admin review. Email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="link">
+            {SUPPORT_EMAIL}
+          </a>{' '}
+          for help.
+        </p>
+      </div>
+    );
+  } else if (
+    certificate?.status === CERTIFICATE_STATUS.PENDING_APPROVAL ||
+    enrollment?.status === ENROLLMENT_STATUS.COMPLETED ||
+    (total > 0 && approved >= total)
+  ) {
+    footerLabel = 'View status';
     content = (
       <div className="flex items-start gap-3">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600"
           aria-hidden="true"
         >
           <Hourglass className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-sm font-semibold text-slate-900">Your certificate is on its way</p>
+          <p className="text-sm font-semibold text-slate-900">Awaiting admin approval</p>
           <p className="mt-1 text-sm text-slate-600">
-            Every task is approved. We'll email your certificate as soon as it's issued.
+            Every task is approved. Once an admin approves your certificate, we&apos;ll email the
+            PDF to you.
           </p>
         </div>
       </div>

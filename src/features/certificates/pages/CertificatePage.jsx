@@ -16,6 +16,7 @@ import {
 import {
   ArrowRight,
   Award,
+  Clock,
   FileCheck2,
   Globe,
   Mail,
@@ -175,7 +176,7 @@ export default function CertificatePage() {
         <CertificateCard certificate={certificate} />
       </>
     );
-  } else if (certificate) {
+  } else if (certificate && certificate.status === CERTIFICATE_STATUS.ISSUED) {
     content = (
       <>
         <StatusBanner variant="success" icon={PartyPopper} title="Your certificate is ready">
@@ -183,6 +184,41 @@ export default function CertificatePage() {
         </StatusBanner>
         <CertificateCard certificate={certificate} />
         <CertificatePreview certificate={certificate} />
+      </>
+    );
+  } else if (certificate && certificate.status === CERTIFICATE_STATUS.PENDING_APPROVAL) {
+    content = (
+      <>
+        <StatusBanner
+          variant="info"
+          icon={Clock}
+          title="Your certificate is awaiting admin approval"
+        >
+          Congratulations on completing all required tasks! An administrator is reviewing your
+          certificate details. Once approved, we&apos;ll email the PDF to you and it will be ready
+          to download right here.
+        </StatusBanner>
+        <div className="grid gap-6 xl:grid-cols-3">
+          <EligibilityChecklist enrollment={enrollment} className="xl:col-span-2" />
+          <WhatYouGet />
+        </div>
+      </>
+    );
+  } else if (certificate && certificate.status === CERTIFICATE_STATUS.REJECTED) {
+    content = (
+      <>
+        <StatusBanner
+          variant="warning"
+          icon={ShieldAlert}
+          title="Your certificate is currently on hold"
+        >
+          An administrator has placed your certificate on hold during review. Please contact{' '}
+          {SUPPORT_EMAIL} if you have any questions.
+        </StatusBanner>
+        <div className="grid gap-6 xl:grid-cols-3">
+          <EligibilityChecklist enrollment={enrollment} className="xl:col-span-2" />
+          <WhatYouGet />
+        </div>
       </>
     );
   } else {
