@@ -85,7 +85,12 @@ export const MEMBER_STATUS = Object.freeze({
   REMOVED: 'REMOVED',
 });
 
-export const CERTIFICATE_STATUS = Object.freeze({ ISSUED: 'ISSUED', REVOKED: 'REVOKED' });
+export const CERTIFICATE_STATUS = Object.freeze({
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  ISSUED: 'ISSUED',
+  REJECTED: 'REJECTED',
+  REVOKED: 'REVOKED',
+});
 
 export const EMAIL_STATUS = Object.freeze({ PENDING: 'PENDING', SENT: 'SENT', FAILED: 'FAILED' });
 
@@ -141,6 +146,7 @@ export const STATUS_META = Object.freeze({
   REMOVED: { label: 'Removed', variant: 'neutral' },
 
   // Certificates, email and checks
+  PENDING_APPROVAL: { label: 'Pending approval', variant: 'warning' },
   ISSUED: { label: 'Issued', variant: 'success' },
   REVOKED: { label: 'Revoked', variant: 'danger' },
   SENT: { label: 'Sent', variant: 'success' },

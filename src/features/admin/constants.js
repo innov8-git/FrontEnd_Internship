@@ -24,6 +24,20 @@ export const PAYMENT_STATUS_OPTIONS = [
   { value: PAYMENT_STATUS.REFUNDED, label: 'Refund' },
 ];
 export const CERTIFICATE_STATUS_OPTIONS = Object.values(CERTIFICATE_STATUS).map(toStatusOption);
+export const CERTIFICATE_STATUS_TABS = [
+  { value: CERTIFICATE_STATUS.PENDING_APPROVAL, label: 'Pending approval' },
+  { value: CERTIFICATE_STATUS.ISSUED, label: 'Issued' },
+  { value: CERTIFICATE_STATUS.REJECTED, label: 'Rejected' },
+  { value: CERTIFICATE_STATUS.REVOKED, label: 'Revoked' },
+  { value: 'ALL', label: 'All' },
+];
+export const SALUTATION_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'Mr.', label: 'Mr.' },
+  { value: 'Ms.', label: 'Ms.' },
+  { value: 'Mx.', label: 'Mx.' },
+  { value: 'Dr.', label: 'Dr.' },
+];
 export const EMAIL_STATUS_TABS = [
   { value: '', label: 'All' },
   ...Object.values(EMAIL_STATUS).map(toStatusOption).sort((a, b) => {
@@ -97,6 +111,11 @@ export const AUDIT_ACTIONS = Object.freeze([
   'TPO_UPDATED',
   'TPO_STATUS_UPDATED',
   'TPO_DELETED',
+  'CERTIFICATE_DETAILS_UPDATED',
+  'CERTIFICATE_APPROVED',
+  'CERTIFICATE_REJECTED',
+  'CERTIFICATE_REOPENED',
+  'CERTIFICATE_REVOKED',
   'CERTIFICATE_EMAIL_RESENT',
   'OFFER_LETTER_SENT',
   'OFFER_LETTER_SEND_FAILED',

@@ -27,8 +27,22 @@ export const getAdminPayment = (id) => api.get(`/admin/payments/${encodeURICompo
 // Revenue analytics
 export const getAdminRevenue = (params = {}) => api.get('/admin/revenue', params);
 
-// Certificates and email status
+// Certificates: review, approval, revocation and email status
 export const getAdminCertificates = (params = {}) => api.get('/admin/certificates', params);
+export const getAdminCertificate = (id) =>
+  api.get(`/admin/certificates/${encodeURIComponent(id)}`);
+export const updateAdminCertificate = (id, details) =>
+  api.patch(`/admin/certificates/${encodeURIComponent(id)}`, details);
+export const previewAdminCertificate = (id) =>
+  api.get(`/admin/certificates/${encodeURIComponent(id)}/preview`);
+export const approveAdminCertificate = (id, details) =>
+  api.post(`/admin/certificates/${encodeURIComponent(id)}/approve`, details ? { details } : {});
+export const rejectAdminCertificate = (id, reason) =>
+  api.post(`/admin/certificates/${encodeURIComponent(id)}/reject`, { reason });
+export const reopenAdminCertificate = (id) =>
+  api.post(`/admin/certificates/${encodeURIComponent(id)}/reopen`);
+export const revokeAdminCertificate = (id, reason) =>
+  api.post(`/admin/certificates/${encodeURIComponent(id)}/revoke`, { reason });
 export const resendCertificateEmail = (id) =>
   api.post(`/admin/certificates/${encodeURIComponent(id)}/resend`);
 

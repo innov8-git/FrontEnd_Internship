@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Card, CardHeader, EmptyState } from '@/shared/components/ui';
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
@@ -14,6 +15,7 @@ import {
   UserX,
 } from '@/shared/icons';
 import {
+  CERTIFICATE_STATUS,
   EMAIL_STATUS,
   PAYMENT_STATUS,
   ROUTES,
@@ -42,6 +44,15 @@ function buildAttentionItems(stats) {
       description: 'Check them against the gateway before you act on them.',
       to: adminLinks.payments({ flagged: 'true' }),
       icon: Flag,
+      tone: 'warning',
+    },
+    {
+      key: 'pending-certificates',
+      count: count(stats.certificates?.pendingApproval),
+      title: (n) => `${pluralize(n, 'certificate')} awaiting approval`,
+      description: 'Review details and approve them to send PDFs to students.',
+      to: adminLinks.certificates({ status: CERTIFICATE_STATUS.PENDING_APPROVAL }),
+      icon: Award,
       tone: 'warning',
     },
     {
