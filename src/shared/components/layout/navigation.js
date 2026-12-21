@@ -41,7 +41,6 @@ export const HOW_IT_WORKS_PATH = '/#how-it-works';
 /** Links in the public navbar (desktop + mobile drawer). `anchor` = in-page section, never "active". */
 export const PUBLIC_NAV_LINKS = Object.freeze([
   { label: 'Internships', to: ROUTES.CATALOG },
-  { label: 'How it works', to: HOW_IT_WORKS_PATH, anchor: true },
 ]);
 
 const MAX_BADGE = 99;

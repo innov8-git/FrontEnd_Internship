@@ -28,6 +28,8 @@ export function CheckEmailPage() {
   const [otp, setOtp] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState(null);
+  const [otpResent, setOtpResent] = useState(false);
+  const initialOtpFailed = searchParams.get('otpFailed') === '1' && !otpResent;
 
   // 60-second cooldown for OTP resends
   const cooldown = useCooldown(60);
@@ -56,6 +58,7 @@ export function CheckEmailPage() {
     setIsResending(true);
     try {
       await authService.resendOtp({ email, purpose: 'REGISTRATION_VERIFY' });
+      setOtpResent(true);
       cooldown.start();
       toast.success('Verification code sent!', {
         description: 'A new 6-digit OTP has been sent to your email address.',
@@ -76,11 +79,19 @@ export function CheckEmailPage() {
       title="Enter verification code"
       description={
         email ? (
-          <>
-            We sent a 6-digit OTP code to{' '}
-            <span className="break-all font-medium text-slate-900 dark:text-slate-100">{email}</span>.
-            The code expires in 5 minutes.
-          </>
+          initialOtpFailed ? (
+            <>
+              Your account was created for{' '}
+              <span className="break-all font-medium text-slate-900 dark:text-slate-100">{email}</span>, but we
+              couldn&apos;t deliver the OTP email yet. Click <strong>Resend code</strong> below to try again.
+            </>
+          ) : (
+            <>
+              We sent a 6-digit OTP code to{' '}
+              <span className="break-all font-medium text-slate-900 dark:text-slate-100">{email}</span>.
+              The code expires in 5 minutes.
+            </>
+          )
         ) : (
           'Enter the 6-digit verification code sent to your email.'
         )

@@ -91,27 +91,21 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Theme Toggle Button */}
-          <ThemeToggle />
-
           {isResolved && isSignedIn ? (
-            <>
-              <div className="hidden md:flex items-center gap-2">
-                <Button as={Link} to={homeRoute} size="sm">
-                  Go to dashboard
-                </Button>
-                <Button
-                  as={Link}
-                  to={ROUTES.VERIFY_CERTIFICATE}
-                  variant="outline"
-                  size="sm"
-                  leftIcon={ShieldCheck}
-                >
-                  Verify certificate
-                </Button>
-              </div>
-              <UserMenu />
-            </>
+            <div className="hidden md:flex items-center gap-2">
+              <Button as={Link} to={homeRoute} size="sm">
+                Go to dashboard
+              </Button>
+              <Button
+                as={Link}
+                to={ROUTES.VERIFY_CERTIFICATE}
+                variant="outline"
+                size="sm"
+                leftIcon={ShieldCheck}
+              >
+                Verify certificate
+              </Button>
+            </div>
           ) : null}
 
           {isResolved && !isSignedIn ? (
@@ -142,6 +136,11 @@ export function Navbar() {
               </Button>
             </div>
           ) : null}
+
+          {/* Theme Toggle Button */}
+          <ThemeToggle />
+
+          {isResolved && isSignedIn ? <UserMenu /> : null}
 
           <div className="md:hidden">
             <Button
