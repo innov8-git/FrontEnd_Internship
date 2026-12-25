@@ -773,7 +773,7 @@ export function InternshipDetailsModal({
         <div className="flex items-center gap-3">
           <PartnerLogo partner={partner} size="md" className="shadow-md" />
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
               <Badge variant="success" className="inline-flex items-center gap-1 text-[11px] py-0 px-1.5">
                 <BadgeCheck className="h-3 w-3" />
@@ -789,25 +789,25 @@ export function InternshipDetailsModal({
       description={null}
     >
       {/* Navigation tabs inside modal */}
-      <div className="mt-2 flex border-b border-slate-200 dark:border-slate-800">
+      <div className="scrollbar-thin mt-2 flex overflow-x-auto border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={() => {
             setActiveTab('details');
             setApplyStep(1);
           }}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${activeTab === 'details'
+          className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors sm:gap-2 sm:px-4 sm:text-sm ${activeTab === 'details'
               ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
               : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
         >
-          <Code2 className="h-4 w-4" />
+          <Code2 className="h-4 w-4 shrink-0" />
           Program Overview & Responsibilities
         </button>
         <button
           type="button"
           onClick={handleApplyTabClick}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${activeTab === 'apply'
+          className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors sm:gap-2 sm:px-4 sm:text-sm ${activeTab === 'apply'
               ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
               : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
@@ -889,7 +889,7 @@ export function InternshipDetailsModal({
 
             {/* Roles and Responsibilities (12 points for Web, 13 points for App) */}
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Role Responsibilities & What You Will Build
                 </h4>
@@ -968,11 +968,11 @@ export function InternshipDetailsModal({
           <div>
             <div className="space-y-5">
               {/* 3-Step Progress Indicator */}
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors',
                       applyStep === 1
                         ? 'bg-brand-600 text-white dark:bg-brand-500'
                         : 'bg-emerald-600 text-white dark:bg-emerald-500',
@@ -988,16 +988,16 @@ export function InternshipDetailsModal({
                         : 'text-slate-500 dark:text-slate-400',
                     )}
                   >
-                    Step 1: Details
+                    <span className="hidden sm:inline">Step 1: </span>Details
                   </span>
                 </div>
 
-                <span className="text-slate-300 dark:text-slate-700">───</span>
+                <span className="hidden text-slate-300 dark:text-slate-700 sm:inline">───</span>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors',
                       applyStep === 2
                         ? 'bg-brand-600 text-white dark:bg-brand-500'
                         : applyStep > 2
@@ -1015,16 +1015,16 @@ export function InternshipDetailsModal({
                         : 'text-slate-500 dark:text-slate-400',
                     )}
                   >
-                    Step 2: Project
+                    <span className="hidden sm:inline">Step 2: </span>Project
                   </span>
                 </div>
 
-                <span className="text-slate-300 dark:text-slate-700">───</span>
+                <span className="hidden text-slate-300 dark:text-slate-700 sm:inline">───</span>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors',
                       applyStep === 3
                         ? 'bg-brand-600 text-white dark:bg-brand-500'
                         : 'border border-slate-300 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400',
@@ -1040,7 +1040,7 @@ export function InternshipDetailsModal({
                         : 'text-slate-500 dark:text-slate-400',
                     )}
                   >
-                    Step 3: Payment
+                    <span className="hidden sm:inline">Step 3: </span>Payment
                   </span>
                 </div>
               </div>
@@ -1377,7 +1377,7 @@ export function InternshipDetailsModal({
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-center gap-3 pt-2">
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                       <Button variant="outline" onClick={handleResetAndClose}>
                         Close
                       </Button>
@@ -1411,39 +1411,39 @@ export function InternshipDetailsModal({
                     <div className="grid gap-4 sm:grid-cols-2">
                       {/* Review Candidate & Project */}
                       <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900 space-y-2.5">
-                        <h5 className="font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
+                        <h5 className="font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800 pb-2 flex flex-wrap items-center justify-between gap-2">
                           <span>Application Summary</span>
                           <Badge variant="primary" size="sm">{partner.name}</Badge>
                         </h5>
 
                         <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">Candidate:</span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{formData.fullName}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Candidate:</span>
+                            <span className="min-w-0 text-right break-words font-semibold text-slate-900 dark:text-white">{formData.fullName}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">Email:</span>
-                            <span className="font-medium text-slate-900 dark:text-white">{formData.email}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Email:</span>
+                            <span className="min-w-0 text-right break-all font-medium text-slate-900 dark:text-white">{formData.email}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">College:</span>
-                            <span className="font-medium text-slate-900 dark:text-white">{formData.college}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">College:</span>
+                            <span className="min-w-0 text-right break-words font-medium text-slate-900 dark:text-white">{formData.college}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">Role & Track:</span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{currentRole.designation}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Role & Track:</span>
+                            <span className="min-w-0 text-right break-words font-semibold text-slate-900 dark:text-white">{currentRole.designation}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">Selected Domain:</span>
-                            <span className="font-semibold text-brand-600 dark:text-brand-400">{formData.selectedDomain}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Selected Domain:</span>
+                            <span className="min-w-0 text-right break-words font-semibold text-brand-600 dark:text-brand-400">{formData.selectedDomain}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 dark:text-slate-400">Duration:</span>
-                            <span className="font-medium text-slate-900 dark:text-white">{formData.duration}</span>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Duration:</span>
+                            <span className="min-w-0 text-right font-medium text-slate-900 dark:text-white">{formData.duration}</span>
                           </div>
-                          <div className="flex justify-between border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
-                            <span className="text-slate-500 dark:text-slate-400">Assigned Project:</span>
-                            <span className="font-bold text-brand-600 dark:text-brand-400 line-clamp-1">{selectedProject?.title || `${formData.selectedDomain} Core System`}</span>
+                          <div className="flex items-start justify-between gap-3 border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
+                            <span className="shrink-0 text-slate-500 dark:text-slate-400">Assigned Project:</span>
+                            <span className="min-w-0 text-right font-bold text-brand-600 dark:text-brand-400 line-clamp-1">{selectedProject?.title || `${formData.selectedDomain} Core System`}</span>
                           </div>
                         </div>
                       </div>
@@ -1456,27 +1456,27 @@ export function InternshipDetailsModal({
                           </h5>
 
                           <div className="mt-2.5 space-y-2 text-slate-600 dark:text-slate-300">
-                            <div className="flex justify-between">
+                            <div className="flex items-start justify-between gap-3">
                               <span>Internship Tuition:</span>
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">₹0 (100% Free / Unpaid)</span>
+                              <span className="shrink-0 text-right font-semibold text-emerald-600 dark:text-emerald-400">₹0 (100% Free / Unpaid)</span>
                             </div>
-                            <div className="flex justify-between">
+                            <div className="flex items-start justify-between gap-3">
                               <span>Standard Platform Infrastructure ({activePrice.durationMonths} {activePrice.durationMonths === 1 ? 'Month' : 'Months'}):</span>
-                              <span className="text-slate-900 dark:text-white font-medium">{formatInr(activePrice.basePrice)}</span>
+                              <span className="shrink-0 text-right text-slate-900 dark:text-white font-medium">{formatInr(activePrice.basePrice)}</span>
                             </div>
                             {activePrice.concessionPercent > 0 && activePrice.discountAmount > 0 && (
-                              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                              <div className="flex items-start justify-between gap-3 text-emerald-600 dark:text-emerald-400 font-medium">
                                 <span>Direct Platform Concession ({activePrice.concessionPercent}%):</span>
-                                <span>-{formatInr(activePrice.discountAmount)}</span>
+                                <span className="shrink-0 text-right">-{formatInr(activePrice.discountAmount)}</span>
                               </div>
                             )}
                           </div>
                         </div>
 
                         <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
-                          <div className="flex justify-between items-center text-sm font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center justify-between gap-3 text-sm font-bold text-slate-900 dark:text-white">
                             <span>Total Payable:</span>
-                            <span className="text-lg text-brand-600 dark:text-brand-400">{formatInr(activePrice.payableAmount)}</span>
+                            <span className="shrink-0 text-lg text-brand-600 dark:text-brand-400">{formatInr(activePrice.payableAmount)}</span>
                           </div>
                           <p className="mt-1 text-[10px] text-slate-400">Includes verified GitHub mentor reviews & certificate validation.</p>
                         </div>
@@ -1536,7 +1536,7 @@ export function InternshipDetailsModal({
                     ) : null}
 
                     {/* Step 3 Action Buttons */}
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                       <Button
                         variant="outline"
                         type="button"

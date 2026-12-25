@@ -66,9 +66,9 @@ export function CompanyInternshipCard({
         aria-hidden="true"
       />
 
-      <div className="relative flex flex-1 flex-col p-6">
+      <div className="relative flex flex-1 flex-col p-4 sm:p-6">
         {/* Header: Company Identity + Single Track Pill */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <PartnerLogo
               partner={partner}
@@ -142,7 +142,7 @@ export function CompanyInternshipCard({
       </div>
 
       {/* Clean Symmetrical Action Footer */}
-      <div className="relative grid grid-cols-2 gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-900/50">
+      <div className="relative grid grid-cols-2 gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-800 dark:bg-slate-900/50">
         <button
           type="button"
           onClick={() => onSelect(partner, 'details', currentRole)}

@@ -246,7 +246,7 @@ export const EmailChipsInput = forwardRef(function EmailChipsInput(
               aria-invalid={shownError ? true : undefined}
               aria-required={required || undefined}
               aria-describedby={[describedBy, countId].filter(Boolean).join(' ')}
-              className="h-8 min-w-[12rem] flex-1 border-0 bg-transparent px-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+              className="h-8 min-w-[8rem] flex-1 border-0 bg-transparent px-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed sm:min-w-[12rem]"
             />
           </div>
         )}

@@ -240,7 +240,7 @@ export function FeaturedInternships({
             variant="primary"
             size="md"
             rightIcon={ArrowRight}
-            className="shadow-sm"
+            className="max-w-full whitespace-normal text-center shadow-sm sm:whitespace-nowrap"
           >
             View More Positions ({filteredPositions.length - displayedPositions.length} More Available)
           </Button>

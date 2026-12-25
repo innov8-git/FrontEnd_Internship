@@ -242,35 +242,35 @@ export function DomainAssessmentFlow({
           </h4>
 
           <div className="space-y-2 text-slate-600 dark:text-slate-300">
-            <div className="flex justify-between">
+            <div className="flex items-start justify-between gap-3">
               <span>Partner Company:</span>
-              <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
+              <span className="min-w-0 text-right break-words font-semibold text-slate-900 dark:text-white">{partner.name}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex items-start justify-between gap-3">
               <span>Role & Track:</span>
-              <span className="font-semibold text-slate-900 dark:text-white">{role.designation}</span>
+              <span className="min-w-0 text-right break-words font-semibold text-slate-900 dark:text-white">{role.designation}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex items-start justify-between gap-3">
               <span>Selected Domain:</span>
-              <span className="font-semibold text-brand-600 dark:text-brand-400">{domain} Track</span>
+              <span className="min-w-0 text-right break-words font-semibold text-brand-600 dark:text-brand-400">{domain} Track</span>
             </div>
             {project?.title && (
-              <div className="flex justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <span>Assigned Project:</span>
-                <span className="font-semibold text-brand-600 dark:text-brand-400">{project.title}</span>
+                <span className="min-w-0 text-right break-words font-semibold text-brand-600 dark:text-brand-400">{project.title}</span>
               </div>
             )}
-            <div className="flex justify-between">
+            <div className="flex items-start justify-between gap-3">
               <span>Internship Tuition:</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">₹0 (100% Free / Unpaid)</span>
+              <span className="shrink-0 text-right font-semibold text-emerald-600 dark:text-emerald-400">₹0 (100% Free / Unpaid)</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex items-start justify-between gap-3">
               <span>Standard Platform Fee:</span>
-              <span className="text-slate-900 dark:text-white font-medium">₹{BASE_PLATFORM_FEE}</span>
+              <span className="shrink-0 text-right text-slate-900 dark:text-white font-medium">₹{BASE_PLATFORM_FEE}</span>
             </div>
-            <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+            <div className="flex items-start justify-between gap-3 text-emerald-600 dark:text-emerald-400 font-medium">
               <span>Direct Platform Discount ({DIRECT_DISCOUNT_PERCENT}%):</span>
-              <span>-₹{discountAmount}</span>
+              <span className="shrink-0 text-right">-₹{discountAmount}</span>
             </div>
           </div>
 
@@ -311,7 +311,7 @@ export function DomainAssessmentFlow({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+      <div className="flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="outline" size="md" onClick={onClose} disabled={isContinuing}>
           Close & Exit
         </Button>

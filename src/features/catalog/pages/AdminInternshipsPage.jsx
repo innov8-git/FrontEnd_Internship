@@ -228,9 +228,9 @@ export default function AdminInternshipsPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Track Filter */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-[140px] flex-1 items-center gap-1.5 sm:flex-none">
             <Filter className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <div className="w-40 sm:w-44">
+            <div className="w-full sm:w-44">
               <Select
                 size="sm"
                 aria-label="Filter by track"
@@ -246,7 +246,7 @@ export default function AdminInternshipsPage() {
           </div>
 
           {/* Domain Filter */}
-          <div className="w-44 sm:w-48">
+          <div className="min-w-[140px] flex-1 sm:flex-none sm:w-48">
             <Select
               size="sm"
               aria-label="Filter by domain"

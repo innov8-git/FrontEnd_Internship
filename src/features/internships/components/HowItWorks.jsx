@@ -666,104 +666,405 @@ function HorizontalRoadmap() {
   );
 }
 
-/** Mobile View: Vertical Roadmap with Accordion Cards */
+/** Build smooth vertical winding S-curve SVG path connecting Start -> Pins 01..06 -> Certified */
+function buildMobileRoadPath({ width, height, start, end, anchors }) {
+  if (!width || !height || !start || !end || anchors.length === 0) {
+    return '';
+  }
+
+  const pts = [];
+  const first = anchors[0];
+  const startCtrlY = (start.y + first.pinY) / 2;
+
+  pts.push(`M ${start.x.toFixed(1)},${start.y.toFixed(1)}`);
+  pts.push(
+    `C ${start.x.toFixed(1)},${startCtrlY.toFixed(1)} ${first.pinX.toFixed(1)},${startCtrlY.toFixed(1)} ${first.pinX.toFixed(1)},${first.pinY.toFixed(1)}`,
+  );
+
+  for (let i = 0; i < anchors.length - 1; i += 1) {
+    const curr = anchors[i];
+    const next = anchors[i + 1];
+    const segStartY = Math.max(curr.pinY + 8, curr.rowBottom + 8);
+    const segEndY = Math.min(next.pinY - 8, Math.max(segStartY + 18, next.rowTop - 8));
+    const midY = (segStartY + segEndY) / 2;
+
+    pts.push(`L ${curr.pinX.toFixed(1)},${segStartY.toFixed(1)}`);
+    pts.push(
+      `C ${curr.pinX.toFixed(1)},${midY.toFixed(1)} ${next.pinX.toFixed(1)},${midY.toFixed(1)} ${next.pinX.toFixed(1)},${segEndY.toFixed(1)}`,
+    );
+    pts.push(`L ${next.pinX.toFixed(1)},${next.pinY.toFixed(1)}`);
+  }
+
+  const last = anchors[anchors.length - 1];
+  const lastStraightY = Math.max(last.pinY + 8, last.rowBottom + 8);
+  const endCtrlY = (lastStraightY + end.y) / 2;
+
+  pts.push(`L ${last.pinX.toFixed(1)},${lastStraightY.toFixed(1)}`);
+  pts.push(
+    `C ${last.pinX.toFixed(1)},${endCtrlY.toFixed(1)} ${end.x.toFixed(1)},${endCtrlY.toFixed(1)} ${end.x.toFixed(1)},${end.y.toFixed(1)}`,
+  );
+
+  return pts.join(' ');
+}
+
+/** Mobile SVG winding road track matching desktop RoadSvg visual style */
+function MobileRoadSvg({ width, height, path }) {
+  if (!width || !height || !path) return null;
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="absolute inset-0 h-full w-full pointer-events-none select-none overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <filter id="mobileRoadGlow" x="-20%" y="-10%" width="140%" height="120%">
+          <feGaussianBlur stdDeviation="8" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+        <filter id="mobileOrbGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <linearGradient id="mobileRoadSurface" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#1e293b" />
+          <stop offset="25%" stopColor="#0f172a" />
+          <stop offset="75%" stopColor="#0f172a" />
+          <stop offset="100%" stopColor="#1e293b" />
+        </linearGradient>
+      </defs>
+
+      {/* Ambient road glow */}
+      <path
+        d={path}
+        fill="none"
+        stroke="rgba(245, 158, 11, 0.18)"
+        strokeWidth="44"
+        strokeLinecap="round"
+        filter="url(#mobileRoadGlow)"
+      />
+
+      {/* Outer Road Kerb / Border */}
+      <path
+        d={path}
+        fill="none"
+        stroke="#cbd5e1"
+        className="dark:stroke-slate-700"
+        strokeWidth="32"
+        strokeLinecap="round"
+      />
+
+      {/* High-tech road shoulder */}
+      <path
+        d={path}
+        fill="none"
+        stroke="#334155"
+        strokeWidth="27"
+        strokeLinecap="round"
+      />
+
+      {/* Dark Slate Road Asphalt Surface */}
+      <path
+        d={path}
+        fill="none"
+        stroke="url(#mobileRoadSurface)"
+        strokeWidth="22"
+        strokeLinecap="round"
+      />
+
+      {/* Side Guide Rails */}
+      <path
+        d={path}
+        fill="none"
+        stroke="rgba(255, 255, 255, 0.12)"
+        strokeWidth="17"
+        strokeLinecap="round"
+      />
+
+      {/* Center Animated Luminous Dashed Lane */}
+      <path
+        d={path}
+        fill="none"
+        stroke="#fbbf24"
+        strokeWidth="2.5"
+        strokeDasharray="10 8"
+        strokeLinecap="round"
+        style={{ animation: 'roadDash 1.2s linear infinite' }}
+      />
+
+      {/* Smooth Gliding Light Orb */}
+      <circle r="5" fill="#fef08a" filter="url(#mobileOrbGlow)">
+        <animateMotion
+          path={path}
+          dur="8s"
+          repeatCount="indefinite"
+          keyTimes="0;0.5;1"
+          keyPoints="0;1;0"
+          calcMode="spline"
+          keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
+        />
+      </circle>
+    </svg>
+  );
+}
+
+/** Mobile View: Vertical Serpentine Roadmap with Interactive Cards */
 function MobileRoadmap() {
   const [active, setActive] = useState(null);
+  const [roadSvg, setRoadSvg] = useState({ width: 0, height: 0, path: '' });
+  const containerRef = useRef(null);
+  const startRef = useRef(null);
+  const endRef = useRef(null);
+  const rowRefs = useRef([]);
+  const pinRefs = useRef([]);
 
   const toggle = (i) => setActive((prev) => (prev === i ? null : i));
 
+  const measureRoad = useCallback(() => {
+    const containerEl = containerRef.current;
+    const startEl = startRef.current;
+    const endEl = endRef.current;
+    if (!containerEl || !startEl || !endEl) return;
+
+    const cRect = containerEl.getBoundingClientRect();
+    if (cRect.width <= 0 || cRect.height <= 0) return;
+
+    const sRect = startEl.getBoundingClientRect();
+    const eRect = endEl.getBoundingClientRect();
+    const anchors = [];
+
+    for (let i = 0; i < STEPS.length; i += 1) {
+      const rowEl = rowRefs.current[i];
+      const pinEl = pinRefs.current[i];
+      if (!rowEl || !pinEl) return;
+      const rRect = rowEl.getBoundingClientRect();
+      const pRect = pinEl.getBoundingClientRect();
+      anchors.push({
+        pinX: pRect.left + pRect.width / 2 - cRect.left,
+        pinY: pRect.top + pRect.height / 2 - cRect.top,
+        rowTop: rRect.top - cRect.top,
+        rowBottom: rRect.bottom - cRect.top,
+      });
+    }
+
+    const width = Math.round(cRect.width);
+    const height = Math.round(cRect.height);
+    const path = buildMobileRoadPath({
+      width,
+      height,
+      start: {
+        x: sRect.left + sRect.width / 2 - cRect.left,
+        y: sRect.bottom - cRect.top,
+      },
+      end: {
+        x: eRect.left + eRect.width / 2 - cRect.left,
+        y: eRect.top - cRect.top,
+      },
+      anchors,
+    });
+
+    setRoadSvg((prev) => {
+      if (prev.width === width && prev.height === height && prev.path === path) {
+        return prev;
+      }
+      return { width, height, path };
+    });
+  }, []);
+
+  useEffect(() => {
+    measureRoad();
+
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => measureRoad());
+    if (containerRef.current) ro.observe(containerRef.current);
+    rowRefs.current.forEach((el) => {
+      if (el) ro.observe(el);
+    });
+    window.addEventListener('resize', measureRoad);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measureRoad);
+    };
+  }, [measureRoad]);
+
+  // Track accordion open/close CSS transition frame-by-frame so the SVG curve stays synced
+  useEffect(() => {
+    if (typeof requestAnimationFrame === 'undefined') return undefined;
+    let rafId = 0;
+    const startedAt = Date.now();
+    const tick = () => {
+      measureRoad();
+      if (Date.now() - startedAt < 360) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [active, measureRoad]);
+
   return (
-    <div className="relative ml-4 mr-2 space-y-6 lg:hidden">
-      {/* Gradient vertical timeline line */}
-      <div className="absolute left-4 top-2 bottom-6 w-1 bg-gradient-to-b from-amber-500 via-sky-500 to-rose-500 rounded-full opacity-60" />
+    <div ref={containerRef} className="relative mx-auto max-w-2xl lg:hidden">
+      {/* Winding Asphalt Road Background */}
+      <MobileRoadSvg width={roadSvg.width} height={roadSvg.height} path={roadSvg.path} />
 
-      {STEPS.map((step, index) => {
-        const { icon: Icon, title, badge, perk, description, accent, gradient, badgeClass, stepNumber } = step;
-        const isOpen = active === index;
+      {/* Top Start Milestone Badge */}
+      <div className="relative z-10 mb-10 flex justify-center">
+        <div
+          ref={startRef}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-50 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 shadow-sm dark:bg-emerald-950 dark:text-emerald-300"
+        >
+          <Rocket className="h-3.5 w-3.5 text-emerald-500" />
+          Start
+        </div>
+      </div>
 
-        return (
-          <div key={title} className="relative pl-12">
-            {/* Numbered Pin on the line */}
-            <button
-              type="button"
-              onClick={() => toggle(index)}
-              onMouseEnter={() => setActive(index)}
-              className={cn(
-                'absolute left-1.5 top-3 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full text-white shadow-md ring-4 ring-white dark:ring-slate-900 transition-transform duration-200 hover:scale-110',
-                isOpen ? 'scale-110 shadow-lg' : 'scale-95',
-              )}
-              style={{ backgroundColor: accent }}
-              aria-expanded={isOpen}
-            >
-              <span className="text-xs font-bold">{stepNumber}</span>
-            </button>
+      {/* Alternating Left/Right Winding Milestone Rows */}
+      <div className="relative z-10 space-y-14 sm:space-y-16">
+        {STEPS.map((step, index) => {
+          const { icon: Icon, title, badge, perk, description, accent, glow, gradient, badgeClass, stepNumber } = step;
+          const isOpen = active === index;
+          const isLeft = index % 2 === 0;
 
-            {/* Interactive Card */}
+          return (
             <div
-              onClick={() => toggle(index)}
-              onMouseEnter={() => setActive(index)}
-              className={cn(
-                'cursor-pointer rounded-2xl border p-4 transition-all duration-300',
-                'bg-white/90 dark:bg-slate-900/90 backdrop-blur-md',
-                'hover:shadow-lg hover:border-amber-400/80 dark:hover:border-amber-500/80 hover:-translate-y-0.5',
-                isOpen
-                  ? 'border-amber-500/40 shadow-xl ring-1 ring-amber-500/20'
-                  : 'border-slate-200/80 dark:border-slate-800 shadow-sm',
-              )}
+              key={title}
+              ref={(el) => {
+                rowRefs.current[index] = el;
+              }}
+              className={cn('relative flex items-start gap-2.5 sm:gap-4', isLeft ? 'flex-row' : 'flex-row-reverse')}
             >
-              {/* Header: Step & Badge */}
-              <div className="flex items-center justify-between gap-2 mb-2">
+              {/* Road Pin Track */}
+              <div className="relative flex w-12 sm:w-14 shrink-0 justify-center pt-5">
+                {/* Visual Connector Stem from Pin toward Card */}
                 <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white shadow-sm"
-                  style={{ backgroundColor: accent }}
-                >
-                  Step {stepNumber}
-                </span>
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none absolute top-[38px] h-0.5 w-4 opacity-70',
+                    isLeft ? 'left-[calc(50%+16px)]' : 'right-[calc(50%+16px)]',
+                  )}
+                  style={{
+                    background: `linear-gradient(to ${isLeft ? 'right' : 'left'}, ${accent}, transparent)`,
+                  }}
+                />
 
-                <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border', badgeClass)}>
-                  <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                  {badge}
-                </span>
+                <div className="relative flex items-center justify-center">
+                  {/* Ambient luminous halo */}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'pointer-events-none absolute -inset-2 rounded-full transition-all duration-300',
+                      isOpen ? 'opacity-85 scale-100' : 'opacity-0 scale-75',
+                    )}
+                    style={{
+                      background: `radial-gradient(circle, ${glow} 0%, transparent 70%)`,
+                    }}
+                  />
+
+                  <button
+                    ref={(el) => {
+                      pinRefs.current[index] = el;
+                    }}
+                    type="button"
+                    onClick={() => toggle(index)}
+                    className={cn(
+                      'relative flex h-9 w-9 items-center justify-center rounded-full text-white transition-transform duration-200 hover:scale-110',
+                      isOpen ? 'scale-110 ring-4 ring-white dark:ring-slate-900 shadow-xl' : 'ring-2 ring-white/90 dark:ring-slate-900 shadow-md',
+                    )}
+                    style={{
+                      backgroundColor: accent,
+                      boxShadow: isOpen
+                        ? `0 0 18px ${glow}, 0 6px 14px rgba(0,0,0,0.22)`
+                        : '0 3px 10px rgba(0,0,0,0.18)',
+                    }}
+                    aria-expanded={isOpen}
+                    aria-label={`Milestone ${index + 1}: ${title}`}
+                  >
+                    <span className="text-xs font-extrabold">{stepNumber}</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Title & Icon */}
-              <div className="flex items-center gap-3">
-                <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white bg-gradient-to-br', gradient)}>
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                    {title}
-                  </h3>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {perk}
-                  </p>
-                </div>
-              </div>
-
-              {/* Expandable details */}
+              {/* Interactive Card */}
               <div
-                className="overflow-hidden transition-all duration-300 ease-out"
-                style={{
-                  maxHeight: isOpen ? 160 : 0,
-                  opacity: isOpen ? 1 : 0,
-                  marginTop: isOpen ? 12 : 0,
-                }}
+                onClick={() => toggle(index)}
+                className={cn(
+                  'min-w-0 flex-1 cursor-pointer rounded-2xl border p-3.5 sm:p-4 transition-all duration-300',
+                  'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md',
+                  'hover:shadow-lg hover:border-amber-400/80 dark:hover:border-amber-500/80 hover:-translate-y-0.5',
+                  isOpen
+                    ? 'border-amber-500/40 shadow-xl ring-1 ring-amber-500/20'
+                    : 'border-slate-200/80 dark:border-slate-800 shadow-sm',
+                )}
               >
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  {description}
-                </p>
-                <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Direct Milestone
+                {/* Header: Step & Badge */}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm"
+                    style={{ backgroundColor: accent }}
+                  >
+                    Step {stepNumber}
                   </span>
-                  <span className="font-semibold">{step.meta}</span>
+
+                  <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold', badgeClass)}>
+                    <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                    {badge}
+                  </span>
+                </div>
+
+                {/* Title & Icon */}
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white', gradient)}>
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold leading-snug text-slate-900 dark:text-white">
+                      {title}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {perk}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Expandable details */}
+                <div
+                  className="overflow-hidden transition-all duration-300 ease-out"
+                  style={{
+                    maxHeight: isOpen ? 260 : 0,
+                    opacity: isOpen ? 1 : 0,
+                    marginTop: isOpen ? 12 : 0,
+                  }}
+                >
+                  <p className="border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                    {description}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Direct Milestone
+                    </span>
+                    <span className="font-semibold">{step.meta}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+
+      {/* Bottom Certified Milestone Badge */}
+      <div className="relative z-10 mt-10 flex justify-center">
+        <div
+          ref={endRef}
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-50 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-700 shadow-sm dark:bg-rose-950 dark:text-rose-300"
+        >
+          <Trophy className="h-3.5 w-3.5 text-rose-500" />
+          Certified
+        </div>
+      </div>
     </div>
   );
 }
@@ -775,7 +1076,7 @@ export function HowItWorks({ className }) {
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
       className={cn(
-        'relative scroll-mt-20 overflow-visible pt-6 pb-12 sm:pt-8 sm:pb-16',
+        'relative scroll-mt-20 overflow-x-clip lg:overflow-visible pt-6 pb-12 sm:pt-8 sm:pb-16',
         'bg-slate-50/60 dark:bg-slate-950/60',
         className,
       )}
@@ -810,6 +1111,9 @@ export function HowItWorks({ className }) {
 
           <p className="mt-1.5 text-xs font-medium text-slate-400 dark:text-slate-500 hidden lg:block">
             Hover over or click any milestone to explore each stage
+          </p>
+          <p className="mt-1.5 text-xs font-medium text-slate-400 dark:text-slate-500 lg:hidden">
+            Tap any milestone along the road to explore each stage
           </p>
         </div>
 

@@ -65,7 +65,7 @@ export function TaskBoard({
 
   return (
     <div className={cn('space-y-6', className)}>
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {BOARD_COLUMNS.map((column) => (
           <BoardColumn
             key={column.key}
@@ -98,7 +98,7 @@ export function TaskBoard({
                 : 'These unlock when their prerequisite tasks are approved.'}
             </p>
           </div>
-          <ul className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {locked.map((task) => (
               <li key={task._id}>
                 <TaskCard
