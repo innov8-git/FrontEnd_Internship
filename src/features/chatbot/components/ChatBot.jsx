@@ -165,7 +165,7 @@ export function ChatBot() {
   return (
     <>
       {/* ── Floating Action Launcher Button ─────────────────────────────── */}
-      <div className="group fixed bottom-6 right-6 z-50 flex items-center gap-2.5">
+      <div className="group fixed bottom-4 right-4 z-50 flex items-center gap-2.5 sm:bottom-6 sm:right-6">
         {!open ? (
           <div className="pointer-events-none opacity-0 translate-x-2 transition-all duration-300 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-x-0 hidden sm:flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -237,7 +237,7 @@ export function ChatBot() {
           role="dialog"
           aria-label="Internship Assistant Chatbot"
           className={cn(
-            'fixed bottom-24 right-6 z-50 flex w-[390px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden',
+            'fixed inset-x-3 bottom-20 z-50 flex w-auto flex-col overflow-hidden sm:inset-x-auto sm:bottom-24 sm:right-6 sm:w-[390px] sm:max-w-[calc(100vw-2rem)]',
             'rounded-3xl border border-slate-200/90 bg-white shadow-2xl backdrop-blur-xl',
             'h-[580px] max-h-[calc(100vh-8rem)] transition-all duration-300 animate-in fade-in zoom-in-95',
             'dark:border-slate-700/80 dark:bg-slate-900',

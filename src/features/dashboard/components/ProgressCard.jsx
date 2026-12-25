@@ -86,7 +86,7 @@ export function ProgressCard({ enrollment, approved = 0, total = 0, team, classN
             ) : null}
           </div>
         ) : (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs flex items-center justify-between gap-3 dark:border-amber-900/50 dark:bg-amber-950/40">
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 dark:border-amber-900/50 dark:bg-amber-950/40">
             <div>
               <p className="font-bold text-amber-900 dark:text-amber-200">Capstone Project Allocation Pending</p>
               <p className="text-amber-700 mt-0.5 text-[11px] dark:text-amber-400">

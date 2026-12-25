@@ -339,7 +339,7 @@ export function CertificateReviewModal({ certificate, open, onClose, onResend })
               </p>
             )}
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <FormField label="Title" htmlFor="cert-salutation">
                 <Select
                   id="cert-salutation"
@@ -349,7 +349,7 @@ export function CertificateReviewModal({ certificate, open, onClose, onResend })
                   disabled={!isPending}
                 />
               </FormField>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <FormField label="Student name" htmlFor="cert-student-name" required>
                   <Input
                     id="cert-student-name"
@@ -392,7 +392,7 @@ export function CertificateReviewModal({ certificate, open, onClose, onResend })
               />
             </FormField>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Start date" htmlFor="cert-start-date" required>
                 <Input
                   id="cert-start-date"

@@ -77,7 +77,7 @@ export function TrainerResumeModal({ trainer, open, onClose }) {
             <User className="h-4 w-4 text-brand-600 dark:text-brand-400" />
             <span>Professional Details</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Domain Expertise</p>
               <p className="font-medium text-slate-800 dark:text-slate-200">
